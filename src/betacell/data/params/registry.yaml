@@ -1,0 +1,787 @@
+# betacell parameter registry (SPEC 8.2). One entry per model constant; equation code reads parameters only through
+# a ParamSet (p["slow.K_P"]). Values are the defaults of SPEC section 4 AFTER the validation changes of Appendix B.1.
+#
+# Entry keys
+#   name        namespace.name ; namespaces: fast. fastF. slow. org. env. init. num.
+#   default     number, or {human: x, mouse: y} when the profiles differ
+#   unit        one of betacell.units.ALLOWED_UNITS ("1" dimensionless, "rel" relative to reference, "file" = unit of
+#               the author model file, see SPEC 4.2)
+#   bounds      [lo, hi] hard limits (composition clips to them and flags the row) ; or {human: [..], mouse: [..]} ;
+#               or the word fixed (lo = hi = default)
+#   bounds_rel  [a, b] -> bounds = [a * default, b * default] of the profile (SPEC notation "x0.5-x2")
+#   domain      [lo, hi] calibrated domain (flag `extrapolated` outside) ; optional, defaults to the bounds
+#   role        constant | baseline | gene_handle | environment | numeric | derived
+#   ensemble    sampled in the background ensemble (SPEC 7.7) ; optional, default true for role baseline, else false
+#   gsd         optional override of the tag's default geometric SD
+#   provenance  {tag, ref, note} ; tags of SPEC 0 ; mandatory
+#   doc         one line
+#
+# Epistemic rule (SPEC 0): nothing here is literature-verified. CAL / CALIBRATED / ASSUMED are free constants.
+
+# =====================================================================================================================
+# fast. : Tier R, the reduced fast map (SPEC 4.1, equations R1-R11)
+# =====================================================================================================================
+- {name: fast.v_GK, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "normalisation: J is in units of glucokinase Vmax"},
+   doc: "Glucokinase Vmax relative to reference (R2); gene handle"}
+- {name: fast.K_GK, default: 8.0, unit: mM, bounds: [2.0, 20.0], role: gene_handle,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 file kgk", note: "enzyme S0.5 7-8 mM SNIPPET"},
+   doc: "Glucokinase half-saturation glucose (R2); gene handle (GCK gain of function)"}
+- {name: fast.n_GK, default: 1.7, unit: "1", bounds: [1.0, 3.0], role: baseline,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 file ngk"},
+   doc: "Glucokinase Hill coefficient (R2)"}
+- {name: fast.phi_G6PC2, default: 0.12, unit: "1", bounds: [0.0, 0.5], role: gene_handle,
+   provenance: {tag: CAL, ref: "G18", note: "knockout gives -9% fasting glucose (RUN-S)"},
+   doc: "Futile-cycle fraction opposing glucokinase (R2); gene handle"}
+- {name: fast.phi_ref, default: 0.12, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "fixed normaliser equal to the wild-type fast.phi_G6PC2"},
+   doc: "Normaliser of the futile-cycle term so that wild-type J = v_GK hill(G_i) (R2)"}
+- {name: fast.v_HK, default: 0.0, unit: rel, bounds: [0.0, 0.5], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "disallowed low-Km hexokinase, off in wild type"},
+   doc: "Low-Km hexokinase Vmax relative to glucokinase Vmax (R2); gene handle (set effects)"}
+- {name: fast.K_HK, default: 0.05, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "low-Km hexokinase"},
+   doc: "Hexokinase half-saturation glucose (R2)"}
+- {name: fast.K_glut, default: {human: 6.0, mouse: 17.0}, unit: mM, bounds: [1.0, 30.0], role: baseline,
+   provenance: {tag: SNIPPET, ref: "transporter Km digest (GLUT1/3 human, GLUT2 mouse)"},
+   doc: "Glucose transporter half-saturation (R1)"}
+- {name: fast.V_glut, default: 50.0, unit: rel, bounds: [0.5, 500.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "transport far above phosphorylation (RECALLED)"},
+   doc: "Glucose transport capacity relative to glucokinase Vmax (R1); gene handle"}
+- {name: fast.kappa, default: 16.0, unit: "1", bounds: [6.0, 40.0], role: baseline,
+   provenance: {tag: CAL, ref: "F08,F09"},
+   doc: "Steepness of K(ATP) closure in metabolic signal (R4)"}
+- {name: fast.J_half, default: {human: 0.10, mouse: 0.25}, unit: "1", bounds: [0.02, 0.6], role: baseline,
+   provenance: {tag: CAL, ref: "F02,F03"},
+   doc: "Metabolic signal at half-closed K(ATP) (R4)"}
+- {name: fast.nK, default: 5.5, unit: "1", bounds: [2.0, 12.0], role: baseline,
+   provenance: {tag: CAL, ref: "G05"},
+   doc: "Exponent converting the ATP half-inhibition fold f_ATP into a shift of the closure curve (R4)"}
+- {name: fast.f_ATP, default: 1.0, unit: fold, bounds: [0.3, 100.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: fold change of the ATP half-inhibition of K(ATP)"},
+   doc: "ATP half-inhibition fold of the K(ATP) channel (R4); gene handle; diazoxide clamp x10"}
+- {name: fast.gbar_KATP, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: channel number"},
+   doc: "Maximal K(ATP) conductance relative to reference (R4); gene handle; sulfonylurea clamp x0.02"}
+- {name: fast.gbar_KATP_nS, default: 4.0, unit: nS, bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "islet K(ATP) conductance about 4 nS at zero glucose"},
+   doc: "Absolute scale of the maximal K(ATP) conductance; used only to report test F08, read by no equation"}
+- {name: fast.g_Kbg, default: 0.002, unit: rel, bounds: [0.0, 1.0], role: gene_handle,
+   provenance: {tag: CALIBRATED, ref: "F05", note: "was 0.02, which capped PF at 0.67 (Appendix B.1 item 2)"},
+   doc: "Background K conductance in units of the threshold conductance (R4); gene handle (TALK-1 and others)"}
+- {name: fast.g_Ca, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"},
+   doc: "Relative voltage-gated Ca conductance (R5, R6, R8); gene handle; nifedipine clamp x0.1"}
+- {name: fast.g_Kv, default: 1.0, unit: rel, bounds: [0.1, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"},
+   doc: "Relative repolarising K conductance (R6); gene handle"}
+- {name: fast.e_Kv, default: 0.3, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "less repolarising current gives more Ca per unit active time"},
+   doc: "Exponent of g_Kv in the active-state Ca level (R6)"}
+- {name: fast.D_sat, default: 5.6, unit: "1", bounds: [3.0, 10.0], role: baseline,
+   provenance: {tag: CALIBRATED, ref: "F04,F05", note: "replaces fast.D_s = 3.5 of the earlier plateau law (B.1 item 1)"},
+   doc: "Conductance margin D at which activity becomes continuous (R5)"}
+- {name: fast.w_sat, default: 0.05, unit: "1", bounds: [0.01, 0.2], role: baseline,
+   provenance: {tag: CALIBRATED, ref: "F04,F05", note: "smooth cap of PF at 1 (B.1 item 1)"},
+   doc: "Softplus width of the cap of the active fraction at 1 (R5)"}
+- {name: fast.w_th, default: 0.35, unit: "1", bounds: [0.05, 1.0], role: baseline,
+   provenance: {tag: CAL, ref: "F04"},
+   doc: "Softplus width of the activity threshold in the conductance margin D (R5)"}
+- {name: fast.G_thr, default: {human: 3.75, mouse: 6.0}, unit: mM, bounds: [2.0, 9.0], role: baseline,
+   provenance: {tag: CAL, ref: "F02,F03", note: "human 3-5 mM, mouse 5-7 mM SNIPPET"},
+   doc: "Glucose threshold of electrical activity; defines the reference constant J_th (R4, SPEC 4.6 step 1)"}
+- {name: fast.c_r, default: 0.06, unit: uM, bounds: [0.03, 0.12], role: baseline,
+   provenance: {tag: DERIVED, ref: "Tier F run table (0.058 uM silent) RUN-P"},
+   doc: "Cytosolic Ca in the silent state (R6)"}
+- {name: fast.c_a, default: 0.25, unit: uM, bounds: [0.12, 0.6], role: baseline,
+   provenance: {tag: DERIVED, ref: "Tier F run table (0.114 uM at PF 0.30) RUN-P"},
+   doc: "Cytosolic Ca in the active state at reference conductances (R6)"}
+- {name: fast.cmd_r, default: 0.24, unit: uM, bounds: [0.1, 0.5], role: baseline,
+   provenance: {tag: DERIVED, ref: "Tier F run table (0.24 uM silent) RUN-P"},
+   doc: "Microdomain Ca in the silent state (R6, R9)"}
+- {name: fast.cmd_a, default: 1.15, unit: uM, bounds: [0.5, 3.0], role: baseline,
+   provenance: {tag: DERIVED, ref: "Tier F run table (0.51 uM at PF 0.30) RUN-P"},
+   doc: "Microdomain Ca in the active state at reference Ca conductance (R6, R9)"}
+- {name: fast.K_S, default: 0.10, unit: uM, bounds: [0.03, 0.4], role: baseline,
+   provenance: {tag: CAL, ref: "F12"},
+   doc: "Half-saturation of SERCA uptake in cytosolic Ca (R6)"}
+- {name: fast.cer_max, default: 500.0, unit: uM, bounds: [150.0, 1000.0], role: baseline,
+   provenance: {tag: CAL, ref: "F12", note: "target ER Ca 200-500 uM RECALLED"},
+   doc: "ER Ca scale: uptake / leak ratio at saturating SERCA (R6)"}
+- {name: fast.serca, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"},
+   doc: "SERCA capacity relative to reference (R6); gene handle; thapsigargin clamp = 0.02"}
+- {name: fast.leak, default: 1.0, unit: rel, bounds: [0.2, 10.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"},
+   doc: "ER Ca leak relative to reference (R6); gene handle"}
+- {name: fast.r20, default: 0.006, unit: 1/s, bounds: [0.0005, 0.05], role: baseline,
+   provenance: {tag: SRC-FILE, ref: "Chen 2008 original r20"},
+   doc: "Priming rate constant of the Chen pool model (R9)"}
+- {name: fast.K_p, default: 2.3, unit: uM, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file Kp"},
+   doc: "Ca half-saturation of priming and resupply (R9)"}
+- {name: fast.r_m2, default: 0.001, unit: 1/s, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file rm2"},
+   doc: "Unpriming rate constant (R9)"}
+- {name: fast.r_m3, default: 0.0001, unit: 1/s, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file rm3"},
+   doc: "Loss rate constant from the docked pool (R9)"}
+- {name: fast.k1, default: 20.0, unit: 1/(uM s), bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file kp1"},
+   doc: "Ca binding rate of the fusion sensor (kfus; multiplied by fast.ca_sens)"}
+- {name: fast.k_m1, default: 100.0, unit: 1/s, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file km1"},
+   doc: "Ca unbinding rate of the fusion sensor (kfus)"}
+- {name: fast.r1, default: 0.6, unit: 1/s, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file r1"},
+   doc: "Rate primed pool -> Ca-sensor chain (kfus)"}
+- {name: fast.r_m1, default: 1.0, unit: 1/s, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file rm1"},
+   doc: "Reverse rate Ca-sensor chain -> primed pool (kfus)"}
+- {name: fast.u1, default: 2000.0, unit: 1/s, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file u1"},
+   doc: "Fusion rate of the triply Ca-bound state (kfus)"}
+- {name: fast.r30, default: 1.0, unit: rel, bounds: [0.3, 3.0], role: baseline,
+   provenance: {tag: CAL, ref: "F15,F16,F20", note: "the file's absolute r30 = 1.205 granules/s is not used"},
+   doc: "Ca-gated granule resupply scale (R8)"}
+- {name: fast.r3b, default: 0.10, unit: rel, bounds: [0.0, 0.5], role: baseline,
+   provenance: {tag: CAL, ref: "F15,F16,F20"},
+   doc: "Basal (Ca-independent) granule resupply (R8)"}
+- {name: fast.tau_r, default: 0.08, unit: rel, bounds: [0.0, 0.5], role: baseline,
+   provenance: {tag: CAL, ref: "F15,F16,F20"},
+   doc: "Resupply during the silent phase relative to r30 (R8)"}
+- {name: fast.v_amp, default: 12.0, unit: "1", bounds: [2.0, 40.0], role: baseline,
+   provenance: {tag: CAL, ref: "F15,F16,F23"},
+   doc: "Maximal metabolic amplification of granule supply (R7)"}
+- {name: fast.K_amp, default: {human: 0.47, mouse: 0.62}, unit: "1", bounds: [0.2, 0.9], role: baseline,
+   provenance: {tag: CAL, ref: "F15,F16,F23"},
+   doc: "Metabolic signal at half-maximal amplification (R7)"}
+- {name: fast.n_amp, default: 4.0, unit: "1", bounds: [2.0, 8.0], role: baseline,
+   provenance: {tag: CAL, ref: "F15,F16,F23"},
+   doc: "Hill coefficient of amplification (R7)"}
+- {name: fast.amp_gain, default: 1.0, unit: rel, bounds: [0.2, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: anaplerosis / amplifying signals"},
+   doc: "Gain of the amplifying pathway (R7); gene handle"}
+- {name: fast.a_inc, default: 0.8, unit: "1", bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: CAL, ref: "F27", note: "incretin fold 1.3-3x at 11 mM RECALLED"},
+   doc: "Incretin gain on cAMP-dependent amplification (R7); gene handle"}
+- {name: fast.gi_tone, default: 0.0, unit: "1", bounds: [0.0, 0.7], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle (shift effects)"},
+   doc: "Gi tone lowering cAMP-dependent amplification (R7); gene handle, additive"}
+- {name: fast.camp_min, default: 0.3, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "floor of the cAMP factor"},
+   doc: "Lower bound of the cAMP factor of amplification (R7)"}
+- {name: fast.exo, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: fusion machinery"},
+   doc: "Exocytotic machinery capacity (R8, R9); gene handle"}
+- {name: fast.prime, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: granule priming"},
+   doc: "Granule priming capacity (R9); gene handle"}
+- {name: fast.ca_sens, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: Ca sensor of fusion"},
+   doc: "Ca sensitivity of the fusion sensor: k = k1 ca_sens (kfus); gene handle"}
+- {name: fast.q_ins, default: 1.0, unit: rel, bounds: [0.1, 2.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: insulin per granule"},
+   doc: "Insulin content per granule (R10); gene handle"}
+- {name: fast.proc, default: 1.0, unit: rel, bounds: [0.05, 1.2], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: proinsulin processing"},
+   doc: "Processed (bioactive) fraction of secreted insulin (R10); gene handle"}
+- {name: fast.K_C, default: 0.3, unit: "1", bounds: [0.05, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "saturating dependence of granule availability on the store"},
+   doc: "Half-point of granule availability in the insulin store C (R8)"}
+- {name: fast.isr_scale, default: {human: 0.0017058384025164528, mouse: 0.0066425762567754275}, unit: "1",
+   bounds: fixed, role: derived,
+   provenance: {tag: DERIVED, ref: "1/586.222 (human), 3/451.632 (mouse): sets GF(16.7 mM) to 1 / 3 granules/min/cell",
+                note: "CALIBRATED: recomputed for the new (R5), was 1/382 and 3/307; reproduced 1.0000 / 3.0000 RUN-V; inputs perifusion digest + 1000 cells per islet ASSUMED"},
+   doc: "Scale of the granule flux GF (R10)"}
+- {name: fast.G_T, default: 5.5, unit: mM, bounds: [3.0, 9.0], role: baseline,
+   provenance: {tag: RECALLED, ref: "half-maximal biosynthesis 5-7 mM"},
+   doc: "Glucose of half-maximal proinsulin translation; defines the reference constant K_TJ (R11, SPEC 4.6 step 1)"}
+- {name: fast.T_min, default: 0.04, unit: "1", bounds: [0.01, 0.2], role: baseline,
+   provenance: {tag: SNIPPET, ref: "25-fold span of glucose-stimulated biosynthesis"},
+   doc: "Basal fraction of maximal proinsulin translation (R11)"}
+- {name: fast.n_TJ, default: 3.0, unit: "1", bounds: [1.0, 6.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "steepness of translation in metabolic signal"},
+   doc: "Hill coefficient of proinsulin translation in metabolic signal (R11)"}
+- {name: fast.mt, default: 1.0, unit: rel, bounds: [0.2, 1.3], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: mitochondrial genome / translation / coupling competence"},
+   doc: "Mitochondrial competence; m_ox = Mh mt (R3, S11); gene handle"}
+
+# =====================================================================================================================
+# fastF. : Tier F, IOM 1.7 + Chen 2008 pools (SPEC 4.2). Time in ms. Values of the author file; all fixed.
+# =====================================================================================================================
+- {name: fastF.v_GK, default: 0.0070, unit: uM/ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Glucokinase Vmax"}
+- {name: fastF.K_GK, default: 8.0, unit: mM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Glucokinase half-saturation"}
+- {name: fastF.n_GK, default: 1.7, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Glucokinase Hill coefficient"}
+- {name: fastF.K1, default: 30.0, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK: AMP binding constant (uM)"}
+- {name: fastF.K2, default: 1.0, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK: FBP binding constant (uM)"}
+- {name: fastF.K3, default: 50000.0, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK: F6P^2 binding constant (uM^2)"}
+- {name: fastF.K4, default: 1000.0, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK: ATP^2 binding constant (uM^2)"}
+- {name: fastF.f_amp, default: 0.02, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK interaction factor AMP-F6P"}
+- {name: fastF.f_atp, default: 20.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK interaction factor F6P-ATP"}
+- {name: fastF.f_fbp, default: 0.2, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK interaction factor FBP-F6P"}
+- {name: fastF.f_bt, default: 20.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK interaction factor FBP-ATP"}
+- {name: fastF.f_mt, default: 20.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK interaction factor AMP-ATP"}
+- {name: fastF.k_PFK, default: 0.040, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK relative activity of the partially liganded states"}
+- {name: fastF.v_PFK, default: 0.0075, unit: uM/ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PFK Vmax"}
+- {name: fastF.v_PDH, default: 0.0125, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PDH rate scale: J_PDH = v_PDH [c_m/(c_m + K_CaPDH)] sqrt(FBP)"}
+- {name: fastF.K_CaPDH, default: 200.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Mitochondrial Ca half-activation of PDH"}
+- {name: fastF.k_cam, default: 400.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Mitochondrial / cytosolic Ca ratio: c_m = k_cam c"}
+- {name: fastF.k_y, default: 25.0, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Sensitivity of ATP production to PDH flux: J_prod = chi exp(r + k_y J_PDH) ADP"}
+- {name: fastF.r, default: 0.75, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Basal exponent of ATP production"}
+- {name: fastF.v_h, default: 5.0, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "ATP hydrolysis per unit Ca pumping"}
+- {name: fastF.v_hb, default: 1.0, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Basal ATP hydrolysis"}
+- {name: fastF.A_tot, default: 3000.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Total adenine nucleotides (conserved)"}
+- {name: fastF.tau_a, default: 300000.0, unit: ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Time constant of ADP"}
+- {name: fastF.g_Ca, default: 1000.0, unit: pS, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Ca conductance"}
+- {name: fastF.V_Ca, default: 25.0, unit: mV, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Ca reversal potential"}
+- {name: fastF.v_m, default: -20.0, unit: mV, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Half-activation of the Ca current"}
+- {name: fastF.s_m, default: 12.0, unit: mV, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Slope of Ca-current activation"}
+- {name: fastF.g_K, default: 2700.0, unit: pS, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Delayed-rectifier K conductance"}
+- {name: fastF.v_n, default: -16.0, unit: mV, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Half-activation of the K current"}
+- {name: fastF.s_n, default: 5.0, unit: mV, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Slope of K-current activation"}
+- {name: fastF.tau_n, default: 20.0, unit: ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Time constant of K-current activation"}
+- {name: fastF.g_KCa, default: 500.0, unit: pS, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "K(Ca) conductance (F06: switches fast / slow bursting)"}
+- {name: fastF.k_d, default: 0.5, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Ca half-activation of K(Ca), Hill 4"}
+- {name: fastF.gbar_KATP, default: 26000.0, unit: pS, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Maximal K(ATP) conductance"}
+- {name: fastF.k_tt, default: 1.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "K(ATP): ATP4- inhibition constant"}
+- {name: fastF.k_dd, default: 17.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "K(ATP): MgADP activation constant"}
+- {name: fastF.k_td, default: 26.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "K(ATP): ADP3- inhibition constant"}
+- {name: fastF.K_o, default: 5.0, unit: mM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Extracellular K (V_K = -74.8 mV); F22 sets 30 mM"}
+- {name: fastF.alpha, default: 4.5e-6, unit: uM/(fA ms), bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Current-to-flux conversion of Ca entry"}
+- {name: fastF.nu_PMCA, default: 0.04, unit: uM/ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PMCA maximal rate"}
+- {name: fastF.K_PMCA, default: 0.1, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "PMCA half-saturation"}
+- {name: fastF.nu_SERCA, default: 0.35, unit: uM/ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "SERCA maximal rate"}
+- {name: fastF.K_SERCA, default: 0.2, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "SERCA half-saturation"}
+- {name: fastF.p_leak, default: 0.0002, unit: 1/ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "ER Ca leak permeability"}
+- {name: fastF.v_md, default: 0.0055, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Microdomain volume fraction"}
+- {name: fastF.B_md, default: 10.0, unit: 1/ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Microdomain-cytosol exchange rate"}
+- {name: fastF.f_ca, default: 0.01, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Fraction of free cytosolic Ca"}
+- {name: fastF.sigma_er, default: 31.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Cytosol / ER volume ratio"}
+- {name: fastF.C_m, default: 5300.0, unit: fF, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Membrane capacitance"}
+- {name: fastF.k_af, default: 10.0, unit: file, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Half-point of the amplifying factor in sqrt(FBP)"}
+- {name: fastF.tau_af, default: 50000.0, unit: ms, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Time constant of the amplifying factor"}
+- {name: fastF.v_af, default: 8.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Gain of the amplifying factor on resupply"}
+- {name: fastF.K_p, default: 2.3, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Ca half-saturation of resupply and priming"}
+- {name: fastF.r3_bas, default: 0.075, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Basal resupply (published set)"}
+- {name: fastF.r30, default: 1.205, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Ca-dependent resupply"}
+- {name: fastF.r20, default: 0.015, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Priming rate (published set)"}
+- {name: fastF.k_p1, default: 20.0, unit: 1/(uM s), bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Ca binding rate of the fusion sensor"}
+- {name: fastF.k_m1, default: 100.0, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Ca unbinding rate of the fusion sensor"}
+- {name: fastF.r1, default: 0.6, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Rate N5 -> N1"}
+- {name: fastF.r_m1, default: 1.0, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Rate N1 -> N5"}
+- {name: fastF.r_m2, default: 0.001, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Rate N5 -> N6"}
+- {name: fastF.r_m3, default: 0.0001, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Loss from N6"}
+- {name: fastF.u1, default: 2000.0, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Fusion rate N4 -> NF"}
+- {name: fastF.u2, default: 3.0, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Rate NF -> NR"}
+- {name: fastF.u3, default: 0.02, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Release rate from NR"}
+# numeric constants written inside the equations of the author file
+- {name: fastF.f_MgADP, default: 0.165, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "MgADP = f_MgADP ADP"}
+- {name: fastF.f_ADP3, default: 0.135, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "ADP3- = f_ADP3 ADP"}
+- {name: fastF.f_ATP4, default: 0.05, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "ATP4- = f_ATP4 ATP"}
+- {name: fastF.o_a, default: 0.08, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "K(ATP) open-fraction weight of the 0- and 1-MgADP states (o_inf)"}
+- {name: fastF.o_b, default: 0.89, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "K(ATP) open-fraction weight of the 2-MgADP state (o_inf)"}
+- {name: fastF.RT_F, default: 23.537, unit: mV, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "RT/F in V_K = RT_F ln(K_o/K_in)"}
+- {name: fastF.K_in, default: 120.0, unit: mM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Intracellular K in V_K"}
+- {name: fastF.k_F6P, default: 0.3, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Factor of dF6P/dt = k_F6P (J_GK - J_PFK)"}
+- {name: fastF.ins_per_granule, default: 9.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Insulin scaling per granule in ISR_F = 60 * 9 * u3 * NR"}
+# switchable additions (SPEC 4.2; off or neutral by default)
+- {name: fastF.x_GK, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: constant, provenance: {tag: ASSUMED, ref: "addition: multiplier of glucokinase flux for the audit"}, doc: "Multiplier of J_GK (audit partner of fast.v_GK)"}
+- {name: fastF.chi, default: 1.0, unit: rel, bounds: [0.2, 1.3], role: constant, provenance: {tag: ASSUMED, ref: "addition: mitochondrial competence"}, doc: "Multiplier of ATP production J_prod (audit partner of fast.mt)"}
+- {name: fastF.g_bg, default: 0.0, unit: pS, bounds: [0.0, 1000.0], role: constant, provenance: {tag: ASSUMED, ref: "addition: background K conductance"}, doc: "Background K conductance I_bg = g_bg (V - V_K) (audit partner of fast.g_Kbg)"}
+- {name: fastF.g_bg_up, default: 10.0, unit: pS, bounds: fixed, role: constant, provenance: {tag: ASSUMED, ref: "audit AUD: g_bg 0 -> 10 pS as the 'up' case"}, doc: "Value of g_bg used as the perturbed case in the sign-concordance audit"}
+- {name: fastF.transport_on, default: 0.0, unit: code, bounds: [0.0, 1.0], role: constant, provenance: {tag: ASSUMED, ref: "addition: transport / G6PC2 / HK1 front end of (R1)-(R2), off by default"}, doc: "1 = evaluate the (R1)-(R2) front end (with the fast. transport parameters) in Tier F; 0 = G_i = G"}
+- {name: fastF.gsis_r3_bas, default: 0.0, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE, ref: "Chen 2008 original"}, doc: "Basal resupply of the named set secretion='gsis'"}
+- {name: fastF.gsis_r20, default: 0.006, unit: 1/s, bounds: fixed, role: constant, provenance: {tag: SRC-FILE, ref: "Chen 2008 original"}, doc: "Priming rate of the named set secretion='gsis'"}
+# initial conditions of the 17 states
+- {name: fastF.ic_V, default: -60.0, unit: mV, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial V"}
+- {name: fastF.ic_n, default: 0.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial n"}
+- {name: fastF.ic_c, default: 0.1, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial cytosolic Ca"}
+- {name: fastF.ic_c_er, default: 185.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial ER Ca"}
+- {name: fastF.ic_c_md, default: 0.1, unit: uM, bounds: fixed, role: constant, provenance: {tag: ASSUMED, ref: "the file gives none"}, doc: "Initial microdomain Ca"}
+- {name: fastF.ic_ADP, default: 780.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial ADP"}
+- {name: fastF.ic_F6P, default: 60.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial F6P"}
+- {name: fastF.ic_FBP, default: 40.0, unit: uM, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial FBP"}
+- {name: fastF.ic_af, default: 0.0, unit: "1", bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial amplifying factor"}
+- {name: fastF.ic_N6, default: 218.017777, unit: count, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial pool N6"}
+- {name: fastF.ic_N5, default: 24.539936, unit: count, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial pool N5"}
+- {name: fastF.ic_N1, default: 14.71376, unit: count, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial pool N1"}
+- {name: fastF.ic_N2, default: 0.612519, unit: count, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial pool N2"}
+- {name: fastF.ic_N3, default: 0.0084499, unit: count, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial pool N3"}
+- {name: fastF.ic_N4, default: 5.098857e-6, unit: count, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial pool N4"}
+- {name: fastF.ic_NF, default: 0.003399, unit: count, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial pool NF"}
+- {name: fastF.ic_NR, default: 0.50988575, unit: count, bounds: fixed, role: constant, provenance: {tag: SRC-FILE+, ref: "IOM 1.7 + Chen file"}, doc: "Initial pool NR"}
+
+# =====================================================================================================================
+# slow. : slow cell layer (SPEC 4.3, equations S1-S17). Time in days; hours-mode constants carry the suffix _h.
+# =====================================================================================================================
+# --- proinsulin load and ER balance (S1-S7)
+- {name: slow.f_ins, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Insulin gene output (S1); gene handle"}
+- {name: slow.f_mis, default: 1.0, unit: rel, bounds: [0.3, 10.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Misfolding propensity of wild-type proinsulin (S3); gene handle"}
+- {name: slow.m_frac, default: 0.0, unit: "1", bounds: [0.0, 1.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle (set effects)"}, doc: "Share of proinsulin output that is a dominant misfolding mutant (S3, S5); gene handle"}
+- {name: slow.k_mut, default: {human: 10.0, mouse: 26.0}, unit: "1", bounds: [2.0, 60.0], role: baseline,
+   provenance: {tag: CAL, ref: "G09,G11", note: "10: human dx7 at 0.32 y with m_frac 0.5; 26: mouse 9 mM crossed at 5.6 weeks with m_frac 0.25 (RUN-V)"},
+   doc: "ER burden per unit mutant share (S3)"}
+- {name: slow.S_ext, default: 0.0, unit: rel, bounds: [0.0, 20.0], role: environment,
+   provenance: {tag: ASSUMED, ref: "protocol input (tunicamycin-like stress)"}, doc: "Chemical misfolding input (S3)"}
+- {name: slow.k_lipo, default: 0.6, unit: "1", bounds: [0.0, 3.0], role: baseline,
+   provenance: {tag: CAL, ref: "S07", note: "S07 fails at 0.6 (hazard 1.2-1.5x, window 2-9x); left for calibration because it also enters scenario OB"},
+   doc: "Lipotoxic misfolding input per unit FFA (S3)"}
+- {name: slow.K_att, default: 1.0, unit: "1", bounds: [0.1, 50.0], role: gene_handle,
+   provenance: {tag: CAL, ref: "G12", note: "ASSUMED default"}, doc: "Half-point of translational attenuation in U perk (S3); gene handle"}
+- {name: slow.perk, default: 1.0, unit: rel, bounds: [0.01, 2.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "PERK output (S3, S4, S7, S15); gene handle; floored at num.perk_floor in the ER balance"}
+- {name: slow.w_f, default: 0.8, unit: "1", bounds: [0.5, 0.95], role: baseline,
+   provenance: {tag: ASSUMED, ref: "share of clearance by productive folding"}, doc: "Share of ER clearance capacity that is productive folding (S2)"}
+- {name: slow.w_aut, default: 0.3, unit: "1", bounds: [0.0, 0.6], role: baseline,
+   provenance: {tag: ASSUMED, ref: "autophagy share of disposal"}, doc: "Autophagy share of disposal (the rest is ERAD) (S2)"}
+- {name: slow.fold, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Chaperone folding capacity (S2); gene handle"}
+- {name: slow.erad, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "ERAD capacity (S2); gene handle"}
+- {name: slow.aut, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Autophagy capacity (S2; IAPP clearance); gene handle"}
+- {name: slow.bip, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "BiP dosage: scale of the chaperone pool target (S7); gene handle"}
+- {name: slow.export, default: 1.0, unit: rel, bounds: [0.05, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "ER exit capacity (S5); gene handle"}
+- {name: slow.K_f, default: 150.0, unit: uM, bounds: [50.0, 400.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "Ca dependence of folding"}, doc: "ER Ca at half-maximal folding (S2)"}
+- {name: slow.h_f, default: 2.0, unit: "1", bounds: [1.0, 4.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "Ca dependence of folding"}, doc: "Hill coefficient of folding in ER Ca (S2)"}
+- {name: slow.k_fX, default: 0.15, unit: "1", bounds: [0.0, 1.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "oxidative impairment of folding"}, doc: "Impairment of folding per unit excess oxidative damage (S2)"}
+- {name: slow.beta_B, default: 3.0, unit: "1", bounds: [0.5, 8.0], role: baseline,
+   provenance: {tag: CAL, ref: "S05", note: "ASSUMED default; Bp up to 3.4"}, doc: "Maximal chaperone induction (S7)"}
+- {name: slow.K_A, default: 2.0, unit: "1", bounds: [1.0, 6.0], role: baseline,
+   provenance: {tag: CAL, ref: "S05", note: "ASSUMED default"}, doc: "Burden at half-maximal adaptive induction (S7)"}
+- {name: slow.i_6, default: 0.57, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: DERIVED, ref: "Diedrichs 2018 alphaA6 0.012 (SRC-FILE, fibroblasts)", note: "transfer to beta cells ASSUMED; i_6 + i_4 + i_X = 1"},
+   doc: "ATF6 share of adaptive induction (S7)"}
+- {name: slow.i_4, default: 0.33, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: DERIVED, ref: "Diedrichs 2018 alphaA4 0.007 (SRC-FILE, fibroblasts)", note: "transfer ASSUMED; calibration G12 may move it"},
+   doc: "ATF4 (PERK-dependent) share of adaptive induction (S7)"}
+- {name: slow.i_X, default: 0.10, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: DERIVED, ref: "Diedrichs 2018 alphaX 0.002 (SRC-FILE, fibroblasts)", note: "transfer ASSUMED"},
+   doc: "XBP1 share of adaptive induction (S7)"}
+- {name: slow.xbp1, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "XBP1 dosage (S7); gene handle"}
+- {name: slow.ire1, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "IRE1 dosage (S4, S7); gene handle"}
+- {name: slow.atf6, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "ATF6 dosage (S4); gene handle"}
+- {name: slow.wfs1, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "WFS1 dosage: loss disinhibits ATF6 (S4); gene handle"}
+- {name: slow.chop, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "CHOP dosage (S4); gene handle"}
+- {name: slow.k_W, default: 1.0, unit: "1", bounds: [0.0, 3.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "topology from Erguler 2013 (SRC-FILE)"}, doc: "ATF6 disinhibition at complete WFS1 loss (S4)"}
+- {name: slow.K_c, default: 4.0, unit: "1", bounds: [1.5, 10.0], role: baseline,
+   provenance: {tag: CAL, ref: "G09,G10"}, doc: "Terminal-UPR drive at half-maximal CHOP (S4)"}
+- {name: slow.n_c, default: 3.0, unit: "1", bounds: [1.0, 6.0], role: baseline,
+   provenance: {tag: CAL, ref: "G09,G10"}, doc: "Hill coefficient of CHOP induction (S4)"}
+- {name: slow.a_6, default: 0.3, unit: "1", bounds: [0.0, 0.6], role: baseline,
+   provenance: {tag: CAL, ref: "G09,G10"}, doc: "ATF6 share of the CHOP drive (S4)"}
+- {name: slow.K_R, default: 5.0, unit: "1", bounds: [2.0, 12.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "IRE1 hyperactivation threshold"}, doc: "Burden at half-maximal IRE1 hyperactivation (S4)"}
+- {name: slow.rho_ridd, default: 0.5, unit: "1", bounds: [0.0, 0.9], role: baseline,
+   provenance: {tag: ASSUMED, ref: "RIDD exists (SNIPPET); strength assumed"}, doc: "Loss of insulin mRNA output at full IRE1 hyperactivation (S5)"}
+- {name: slow.K_x, default: 3.0, unit: "1", bounds: [1.2, 10.0], role: baseline,
+   provenance: {tag: CAL, ref: "G09,G10"}, doc: "Burden at half-maximal ER-exit congestion (S5)"}
+- {name: slow.tau_B, default: 2.76, unit: day, bounds_rel: [0.5, 2.0], role: baseline,
+   provenance: {tag: DERIVED, ref: "Diedrichs 2018 kdB = 2.514e-4 /min (SRC-FILE, fibroblast model)"}, doc: "Time constant of the chaperone pool Bp (S7)"}
+- {name: slow.tau_C, default: {human: 33.0, mouse: 10.0}, unit: day, bounds_rel: [0.5, 2.0], role: baseline,
+   provenance: {tag: DERIVED, ref: "1e4 granules and about 300 granules/day", note: "inputs SNIPPET / RECALLED and mutually inconsistent"},
+   doc: "Time constant of the insulin store C (S6)"}
+- {name: slow.s_frac, default: 0.5, unit: "1", bounds: [0.2, 0.8], role: baseline,
+   provenance: {tag: ASSUMED, ref: "secreted share of synthesis at reference"}, doc: "Share of store turnover that is secretion at reference (S6)"}
+# --- ER Ca integrity, TXNIP, redox, mitochondria (S8-S11)
+- {name: slow.tau_s, default: 1.0, unit: day, bounds_rel: [0.5, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "12-24 h"}, doc: "Time constant of SERCA integrity s_ER (S8)"}
+- {name: slow.k_sC, default: 1.5, unit: "1", bounds: [0.0, 5.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "direction SNIPPET"}, doc: "SERCA inhibition by CHOP (S8)"}
+- {name: slow.k_sX, default: 0.15, unit: "1", bounds: [0.0, 5.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "direction SNIPPET"}, doc: "SERCA inhibition by oxidative damage (S8)"}
+- {name: slow.k_sF, default: 0.5, unit: "1", bounds: [0.0, 5.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "direction SNIPPET"}, doc: "SERCA inhibition by lipid (S8)"}
+- {name: slow.k_sN, default: 1.0, unit: "1", bounds: [0.0, 5.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "direction SNIPPET"}, doc: "SERCA inhibition by cytokines (S8)"}
+- {name: slow.txnip, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "TXNIP dosage (S9); gene handle"}
+- {name: slow.k_tx, default: 1.67, unit: "1", bounds: [1.1, 3.0], role: baseline,
+   provenance: {tag: CAL, ref: "G19", note: "ASSUMED default"}, doc: "Glycolytic flux at half-maximal TXNIP induction, relative to J_set (S9)"}
+- {name: slow.t_U, default: 0.3, unit: "1", bounds: [0.0, 1.0], role: baseline,
+   provenance: {tag: CAL, ref: "G19", note: "ASSUMED default"}, doc: "TXNIP induction by the UPR outputs CHOP + R (S9)"}
+- {name: slow.aox, default: 1.0, unit: rel, bounds: [0.2, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle; low islet capacity (SNIPPET) is in the normalisation"}, doc: "Basal antioxidant capacity (S10); gene handle"}
+- {name: slow.nrf2, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Inducibility dosage of the antioxidant response (S10); gene handle"}
+- {name: slow.n_N, default: 1.0, unit: "1", bounds: [0.0, 3.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "antioxidant induction"}, doc: "Maximal induction of antioxidant capacity (S10)"}
+- {name: slow.K_N, default: 2.0, unit: "1", bounds: [0.5, 6.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "antioxidant induction"}, doc: "Oxidative damage at half-maximal antioxidant induction (S10)"}
+- {name: slow.rho_m, default: 0.6, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "ROS source weights; rho_m + rho_er + rho_tx = 1"}, doc: "Mitochondrial (oxidative-flux) share of reference ROS (S10)"}
+- {name: slow.rho_er, default: 0.25, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "ROS source weights; rho_m + rho_er + rho_tx = 1"}, doc: "ER oxidative-folding share of reference ROS (S10)"}
+- {name: slow.rho_tx, default: 0.15, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "ROS source weights; rho_m + rho_er + rho_tx = 1"}, doc: "TXNIP share of reference ROS (S10)"}
+- {name: slow.rho_cy, default: 0.5, unit: "1", bounds: [0.0, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "ROS source weights"}, doc: "ROS per unit cytokine level (S10)"}
+- {name: slow.rho_F, default: 0.3, unit: "1", bounds: [0.0, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "ROS source weights"}, doc: "ROS per unit lipid load (S10)"}
+- {name: slow.d_mito, default: 2.0, unit: "1", bounds: [0.0, 5.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "extra leak of damaged mitochondria"}, doc: "Extra ROS per unit lost mitochondrial health (S10)"}
+- {name: slow.tau_X, default: 14.0, unit: day, bounds_rel: [0.5, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "integration time of oxidative damage"}, doc: "Time constant of oxidative damage X (S10)"}
+- {name: slow.q_mph, default: 1.0, unit: rel, bounds: [0.1, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Mitophagy capacity (S11); gene handle"}
+- {name: slow.delta_M, default: 0.3, unit: "1", bounds: [0.0, 1.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "mitochondrial damage rate"}, doc: "Mitochondrial damage per unit excess oxidative damage (S11)"}
+- {name: slow.tau_M, default: 20.0, unit: day, bounds_rel: [0.5, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "mitochondrial turnover"}, doc: "Time constant of mitochondrial health Mh (S11)"}
+# --- identity (S12)
+- {name: slow.k_re, default: 0.016666666666666666, unit: 1/day, bounds_rel: [0.3, 3.0], role: baseline,
+   provenance: {tag: CAL, ref: "G07,S12", note: "ASSUMED default 1/60; reversal within weeks RECALLED"}, doc: "Redifferentiation rate (S12)"}
+- {name: slow.k_de, default: 0.025, unit: 1/day, bounds_rel: [0.3, 3.0], role: baseline,
+   provenance: {tag: CAL, ref: "G07,S12", note: "ASSUMED default 1.5/60; k_de/k_re = 1.5 caps dedifferentiation at 60%"}, doc: "Maximal dedifferentiation rate (S12)"}
+- {name: slow.K_id, default: 2.0, unit: "1", bounds: [0.5, 6.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "identity stress"}, doc: "Identity stress at half-maximal dedifferentiation (S12)"}
+- {name: slow.q_id, default: 3.0, unit: "1", bounds: [2.0, 5.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "identity stress"}, doc: "Hill coefficient of dedifferentiation (S12)"}
+- {name: slow.w_iX, default: 1.0, unit: "1", bounds: [0.0, 3.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "identity stress"}, doc: "Identity stress per unit excess oxidative damage (S12)"}
+- {name: slow.w_iU, default: 0.5, unit: "1", bounds: [0.0, 3.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "identity stress"}, doc: "Identity stress per unit excess ER burden (S12)"}
+- {name: slow.w_iG, default: 1.5, unit: "1", bounds: [0.0, 3.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "identity stress"}, doc: "Identity stress per unit excess glycolytic flux (S12)"}
+- {name: slow.w_iC, default: 0.5, unit: "1", bounds: [0.0, 3.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "identity stress"}, doc: "Identity stress per unit cytokine level (S12)"}
+- {name: slow.k_ok, default: 1.25, unit: "1", bounds: [1.05, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "identity stress"}, doc: "Glycolytic flux tolerated without identity stress, relative to J_set (S12)"}
+- {name: slow.id_frag, default: 1.0, unit: rel, bounds: [0.2, 5.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Dedifferentiation fragility (S12); gene handle"}
+- {name: slow.redif, default: 1.0, unit: rel, bounds: [0.2, 5.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Redifferentiation capacity (S12); gene handle"}
+# --- priming and hazard (S13-S14)
+- {name: slow.w_C, default: 6.0, unit: "1", bounds: [0.0, 20.0], role: baseline,
+   provenance: {tag: CAL, ref: "S09,G09,G12,G19", note: "ASSUMED default"}, doc: "Priming per unit CHOP (S13)"}
+- {name: slow.w_J, default: 6.0, unit: "1", bounds: [0.0, 20.0], role: baseline,
+   provenance: {tag: CAL, ref: "S09,G09,G12,G19", note: "ASSUMED default"}, doc: "Priming per unit IRE1 hyperactivation (S13)"}
+- {name: slow.w_T, default: 0.5, unit: "1", bounds: [0.0, 20.0], role: baseline,
+   provenance: {tag: CAL, ref: "S09,G09,G12,G19", note: "ASSUMED default"}, doc: "Priming per unit excess TXNIP (S13)"}
+- {name: slow.w_dam, default: 0.5, unit: "1", bounds: [0.0, 20.0], role: baseline,
+   provenance: {tag: CAL, ref: "S09,G09,G12,G19", note: "ASSUMED default"}, doc: "Priming per unit excess oxidative damage (S13)"}
+- {name: slow.w_Ca, default: 0.5, unit: "1", bounds: [0.0, 20.0], role: baseline,
+   provenance: {tag: CAL, ref: "S06,S09,G09,G12,G19", note: "ASSUMED default; candidate for S06 (dead ratio 6.7 at 25 mM, window 1.5-4)"}, doc: "Priming per unit Ca overload (S13)"}
+- {name: slow.w_cy, default: 1.0, unit: "1", bounds: [0.0, 20.0], role: baseline,
+   provenance: {tag: CAL, ref: "S09,G09,G12,G19", note: "ASSUMED default"}, doc: "Priming per unit cytokine level (S13)"}
+- {name: slow.c_tox, default: 1.5, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "Ca-overload onset"}, doc: "Daily mean Ca relative to c_ref above which Ca overload primes (S13)"}
+- {name: slow.b_bim, default: 0.6, unit: "1", bounds: [0.3, 0.8], role: baseline,
+   provenance: {tag: ASSUMED, ref: "which inputs act on which protein SNIPPET"}, doc: "BIM share of BH3-only activators (S13)"}
+- {name: slow.g_M, default: 0.4, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "guardian shares; g_M + g_2 + g_X = 1"}, doc: "MCL1 share of the guardians (S13)"}
+- {name: slow.g_2, default: 0.3, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "guardian shares; g_M + g_2 + g_X = 1"}, doc: "BCL2 share of the guardians (S13)"}
+- {name: slow.g_X, default: 0.3, unit: "1", bounds: [0.0, 1.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "guardian shares; g_M + g_2 + g_X = 1"}, doc: "BCL-XL share of the guardians (S13)"}
+- {name: slow.att_cap, default: 1.25, unit: "1", bounds: [1.0, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "cap on translation-dependent MCL1"}, doc: "Cap of attbar/att_ref in the MCL1 term (S13)"}
+- {name: slow.bim, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "BIM dosage (S13); gene handle"}
+- {name: slow.puma, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "PUMA dosage (S13); gene handle"}
+- {name: slow.mcl1, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "MCL1 dosage (S13); gene handle"}
+- {name: slow.bcl2, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "BCL2 dosage (S13); gene handle"}
+- {name: slow.bclxl, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "BCL-XL dosage (S13); gene handle"}
+- {name: slow.bax, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "BAX / BAK effector dosage (S13); gene handle"}
+- {name: slow.exec, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Execution downstream of MOMP (S14); gene handle"}
+- {name: slow.calp, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Calpain gain of the Ca-overload term (S13); gene handle"}
+- {name: slow.cyt_sens, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Sensitivity of priming to cytokines (S13); gene handle"}
+- {name: slow.vis, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Immune visibility of the beta cell (S14); gene handle"}
+- {name: slow.K_P, default: 3.8, unit: "1", bounds: [2.0, 8.0], domain: [2.5, 6.0], role: baseline,
+   provenance: {tag: CAL, ref: "S12,S13,G09", note: "3.8 gives a hazard of 4.6x baseline one year after dx7 and 13x late in the untreated course (RUN-V)"},
+   doc: "Priming at half-maximal stress hazard (S14); class k uses K_P exp(sigma_het z_k)"}
+- {name: slow.n_P, default: 4.0, unit: "1", bounds: [3.0, 6.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "n >= 4"}, doc: "Hill coefficient of the stress hazard (S14)"}
+- {name: slow.h0, default: {human: 1.3e-4, mouse: 2.0e-2}, unit: 1/day, bounds: {human: [0.5e-4, 5.0e-4], mouse: [0.5e-2, 3.0e-2]}, role: baseline,
+   provenance: {tag: DERIVED, ref: "Ha 2016 P/tau_b, tau_b = 8570 (SRC-FILE+)", note: "human; baseline turnover is a modelling choice of the source model"},
+   doc: "Baseline death hazard (S14)"}
+- {name: slow.rho0, default: {human: 1.3e-4, mouse: 2.0e-2}, unit: 1/day, bounds: {human: [0.5e-4, 5.0e-4], mouse: [0.5e-2, 3.0e-2]}, role: baseline,
+   provenance: {tag: DERIVED, ref: "Ha 2016 P/tau_b, tau_b = 8570 (SRC-FILE+)", note: "human; h0 = rho0 at reference"},
+   doc: "Baseline replication rate (S15)"}
+- {name: slow.h_max, default: {human: 0.02, mouse: 0.08}, unit: 1/day, bounds: [0.005, 0.2], role: baseline,
+   provenance: {tag: CAL, ref: "S12,S13,G09"}, doc: "Maximal stress hazard (S14)"}
+- {name: slow.kap_imm, default: 0.002, unit: 1/day, bounds: [0.0001, 0.02], role: baseline,
+   provenance: {tag: ASSUMED, ref: "killing rate per unit immune pressure"}, doc: "Immune killing rate per unit E (S14)"}
+- {name: slow.v_U, default: 0.3, unit: "1", bounds: [0.0, 2.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "visibility gain under ER stress"}, doc: "Gain of immune killing per unit excess ER burden (S14)"}
+- {name: slow.sigma_het, default: 0.25, unit: "1", bounds: [0.0, 0.6], role: baseline,
+   provenance: {tag: RECALLED, ref: "protein-level CV 0.2-0.3"}, doc: "Log-SD of stress tolerance across heterogeneity classes (S14, SPEC 4.8)"}
+- {name: slow.lambda_vitro, default: 1.0, unit: "1", bounds: [0.1, 100.0], role: baseline, ensemble: false,
+   provenance: {tag: CAL, ref: "S06", note: "S06 needs about 4-30 (RUN-V)"}, doc: "Hazard multiplier in culture protocols (hours mode only)"}
+# --- replication and adaptation (S15-S16)
+- {name: slow.F_rho, default: {human: 2.0, mouse: 3.0}, unit: "1", bounds: [1.0, 4.5], role: baseline,
+   provenance: {tag: ASSUMED, ref: "human replication 'under 2x'"}, doc: "Maximal replication fold under workload (S15)"}
+- {name: slow.K_W, default: 2.0, unit: "1", bounds: [1.2, 4.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "workload half-point"}, doc: "Workload at half-maximal inducible replication (S15)"}
+- {name: slow.rep, default: 1.0, unit: rel, bounds: [0.1, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle"}, doc: "Replication dosage (S15); gene handle"}
+- {name: slow.p_rep, default: 0.8, unit: "1", bounds: [0.0, 1.0], role: baseline,
+   provenance: {tag: CAL, ref: "G12", note: "ASSUMED default; proliferation defect of PERK-null beta cells RECALLED"}, doc: "PERK dependence of replication (S15)"}
+- {name: slow.c_inf, default: {human: 0.5, mouse: 1.0}, unit: "1", bounds: [0.0, 1.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "turnover confined to the first three decades (SNIPPET)"}, doc: "Old-age fraction of inducible replication (S15); 1 = no age decline (mouse)"}
+- {name: slow.tau_age, default: 15.0, unit: year, bounds: [5.0, 40.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "turnover confined to the first three decades (SNIPPET)"}, doc: "Age constant of the decline of inducible replication (S15)"}
+- {name: slow.age_ref, default: 20.0, unit: year, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "reference adult age"}, doc: "Age at which the decline of inducible replication starts (S15)"}
+- {name: slow.gam_max, default: 0.12, unit: "1", bounds: [0.03, 0.3], role: baseline,
+   provenance: {tag: CAL, ref: "O02,O03,G01", note: "Ha 2016 uses +-0.1 in the same role (SRC-FILE+)"}, doc: "Authority of the adaptation gamma (S16)"}
+- {name: slow.J_w, default: 0.03, unit: "1", bounds: [0.01, 0.1], role: baseline,
+   provenance: {tag: CAL, ref: "O02,O03,G01"}, doc: "Flux band of the adaptation controller (S16)"}
+- {name: slow.tau_g, default: 2.14, unit: day, bounds: [1.0, 5.0], role: baseline,
+   provenance: {tag: SRC-FILE+, ref: "Ha 2016 tau_g"}, doc: "Time constant of the adaptation gamma (S16)"}
+# --- hours mode (SPEC 4.3.6)
+- {name: slow.tau_E_h, default: 0.5, unit: hour, bounds_rel: [0.5, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "eIF2a-P kinetics"}, doc: "Hours mode: time constant of eIF2a-P (Ep)"}
+- {name: slow.tau_x_h, default: 2.5, unit: hour, bounds_rel: [0.5, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: DERIVED, ref: "Diedrichs 2018 rates (SRC-FILE)"}, doc: "Hours mode: time constant of XBP1s (x)"}
+- {name: slow.tau_A4_h, default: 4.3, unit: hour, bounds_rel: [0.5, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: DERIVED, ref: "Diedrichs 2018 rates (SRC-FILE)"}, doc: "Hours mode: time constant of ATF4 (A4)"}
+- {name: slow.tau_CHOP_h, default: 3.0, unit: hour, bounds_rel: [0.5, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: DERIVED, ref: "Diedrichs 2018 rates (SRC-FILE)"}, doc: "Hours mode: time constant of CHOP"}
+- {name: slow.tau_R_h, default: 2.0, unit: hour, bounds_rel: [0.5, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "IRE1 hyperactivation kinetics"}, doc: "Hours mode: time constant of IRE1 hyperactivation (R)"}
+- {name: slow.tau_b_h, default: 13.0, unit: hour, bounds_rel: [0.5, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: DERIVED, ref: "Diedrichs 2018 rates (SRC-FILE)"}, doc: "Hours mode: time constant of BiP mRNA (b)"}
+- {name: slow.tau_U_h, default: 0.2, unit: hour, bounds_rel: [0.5, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: CALIBRATED, ref: "S02", note: "was 1 h (eIF2a-P half-time 2.9 h -> 0.86 h); does not enter days mode (B.1 item 6)"}, doc: "Hours mode: time constant of the ER burden U"}
+- {name: slow.tau_P_h, default: 6.0, unit: hour, bounds_rel: [0.5, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "priming lag"}, doc: "Hours mode: time constant of effective priming (Peff)"}
+# --- IAPP module (SPEC 4.3.7; off by default, not run by anyone)
+- {name: slow.iapp_on, default: 0.0, unit: code, bounds: [0.0, 1.0], role: constant,
+   provenance: {tag: ASSUMED, ref: "module switch; not run"}, doc: "1 = IAPP oligomer state O is dynamic; 0 = module off (O~ = 0)"}
+- {name: slow.iapp, default: 1.0, unit: rel, bounds: [0.0, 10.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle; not run"}, doc: "IAPP amyloidogenicity (dO/dt = k_nuc iapp W^2 - k_clr aut O); gene handle"}
+- {name: slow.k_nuc, default: 0.000273972602739726, unit: 1/day, bounds_rel: [0.3, 3.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "1/3650; not run"}, doc: "IAPP oligomer nucleation rate"}
+- {name: slow.k_clr, default: 0.016666666666666666, unit: 1/day, bounds_rel: [0.3, 3.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "1/60; not run"}, doc: "IAPP oligomer clearance rate"}
+- {name: slow.w_O, default: 0.5, unit: "1", bounds: [0.0, 20.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "not run"}, doc: "Priming per unit excess IAPP oligomer burden (S13)"}
+- {name: slow.rho_O, default: 0.2, unit: "1", bounds: [0.0, 2.0], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "not run"}, doc: "ROS per unit excess IAPP oligomer burden (S10)"}
+
+# =====================================================================================================================
+# org. : organism layer (SPEC 4.4, equations O1-O3), event definitions (5.2) and outcome thresholds (5.4)
+# =====================================================================================================================
+- {name: org.R0, default: 47.96, unit: mM/day, bounds: fixed, role: constant,
+   provenance: {tag: DERIVED, ref: "864 mg/dl/day (SRC-FILE+) / 18.016"}, doc: "Fasting glucose appearance (O1)"}
+- {name: org.E_G0, default: 1.44, unit: 1/day, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "Topp / Ha-Satin-Sherman loop"}, doc: "Insulin-independent glucose disposal (O1)"}
+- {name: org.S_I, default: 1.2, unit: ml/(uU day), bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "Ha 0.8 (SRC-FILE+), Topp 0.72 (SRC-FILE); only the fold S matters"}, doc: "Reference insulin sensitivity (O1)"}
+- {name: org.k_I, default: 700.0, unit: 1/day, bounds: fixed, role: constant,
+   provenance: {tag: SRC-FILE+, ref: "Ha-Satin-Sherman insulin clearance"}, doc: "Insulin clearance rate (O2)"}
+- {name: org.G_fast_ref, default: {human: 5.0, mouse: 6.0}, unit: mM, bounds: {human: [4.3, 5.6], mouse: [5.0, 7.0]}, role: baseline,
+   provenance: {tag: CAL, ref: "O01", note: "kappa_I is derived from it (SPEC 4.6)"}, doc: "Fasting glucose of the reference individual"}
+- {name: org.meal, default: 2.2, unit: "1", bounds: [1.2, 4.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "fed operating point; reference fed glucose 5.38 mM (RUN-V)"}, doc: "Glucose appearance at the fed point relative to fasting (O1)"}
+- {name: org.w_fed, default: 0.4, unit: "1", bounds: [0.2, 0.6], role: baseline,
+   provenance: {tag: ASSUMED, ref: "share of the day in the fed state"}, doc: "Weight of the fed operating point in daily means"}
+- {name: org.k_ren, default: 6.0, unit: 1/day, bounds: [1.0, 20.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "renal loss above threshold"}, doc: "Renal glucose clearance above the renal threshold (O1)"}
+- {name: org.G_ren, default: 10.0, unit: mM, bounds: [6.0, 13.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "renal threshold about 10 mM (RECALLED)"}, doc: "Renal glucose threshold (O1); gene handle"}
+- {name: org.s_ren, default: 0.5, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "softplus width of the renal threshold"}, doc: "Softplus width of the renal threshold (O1)"}
+- {name: org.tau_A1c, default: 40.0, unit: day, bounds: [20.0, 60.0], role: baseline,
+   provenance: {tag: ASSUMED, ref: "red-cell lifetime scale"}, doc: "Time constant of the HbA1c estimate (O3)"}
+- {name: org.a1c_a, default: 2.5944, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "eAG regression (46.7 / 18 mg/dl per mM)"}, doc: "Offset of A1c_inf(%) = (Gbar + a1c_a)/a1c_b (O3)"}
+- {name: org.a1c_b, default: 1.5944, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "eAG regression (28.7 / 18 mg/dl per mM)"}, doc: "Slope (mM per %) of A1c_inf(%) = (Gbar + a1c_a)/a1c_b (O3)"}
+- {name: org.G_dx7, default: {human: 7.0, mouse: 9.0}, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "diagnostic fasting threshold (human)", note: "mouse ASSUMED (mouse reference fasting is 6.0 mM)"}, doc: "Fasting glucose of the event dx7 (SPEC 5.2)"}
+- {name: org.G_dx11, default: {human: 11.1, mouse: 13.9}, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "human", note: "mouse ASSUMED; 0.6 mM below the renal cap of fasting glucose"}, doc: "Fasting glucose of the event dx11 (SPEC 5.2)"}
+- {name: org.A1c_dx, default: {human: 6.5, mouse: 1.0e+9}, unit: "%", bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "diagnostic HbA1c (human)", note: "mouse: off, coded as 1e9"}, doc: "HbA1c estimate of the event dx7 (SPEC 5.2); 1e9 = criterion off"}
+- {name: org.sustain_d, default: {human: 90.0, mouse: 14.0}, unit: day, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "sustained-event rule"}, doc: "Consecutive days a criterion must hold for dx7 / dx11 (SPEC 5.2)"}
+- {name: org.cap_frac, default: 0.40, unit: "1", bounds: [0.2, 0.6], role: baseline, ensemble: false,
+   provenance: {tag: ASSUMED, ref: "event definition"}, doc: "Sec11 below which the compensated state counts as lost (dx11, SPEC 5.2)"}
+- {name: org.G_sec11, default: 11.0, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "standard challenge of SPEC 5.1 / 4.7 step 5"}, doc: "Glucose of the standard secretory challenge: Sec11 = SUM_k B_k Id_k ISR_k(G_sec11, inc = 0) / Sec11_ref"}
+- {name: org.ren_change_frac, default: 0.05, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.2 renal rule"}, doc: "Relative change of org.G_ren above which dx11 uses G_dx7 as its glucose criterion"}
+- {name: org.G_ifg, default: {human: 5.6, mouse: 6.7}, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "human: impaired fasting glucose 5.6-6.9 mM; mouse: scaled by G_fast_ref (not in the SPEC)"}, doc: "Lower fasting glucose of the flag ifg (upper limit is G_dx7) (SPEC 5.2)"}
+- {name: org.G_hypo, default: {human: 3.5, mouse: 4.2}, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "human 3.5 mM; mouse: scaled by G_fast_ref (not in the SPEC)"}, doc: "Fasting glucose below which the flag hypo is set (SPEC 5.2)"}
+- {name: org.t_hypo_y, default: 1.0, unit: year, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.2"}, doc: "Time at which the flag hypo is read"}
+- {name: org.homa_ir_div, default: 22.5, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "HOMA-IR = G I / 22.5"}, doc: "Divisor of HOMA-IR (SPEC 4.4 read-outs)"}
+- {name: org.homa_b_mult, default: 20.0, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "HOMA-B = 20 I / (G - 3.5)"}, doc: "Multiplier of HOMA-B (SPEC 4.4 read-outs)"}
+- {name: org.homa_b_G0, default: 3.5, unit: mM, bounds: fixed, role: constant,
+   provenance: {tag: SNIPPET, ref: "HOMA-B = 20 I / (G - 3.5)"}, doc: "Glucose offset of HOMA-B (SPEC 4.4 read-outs)"}
+- {name: org.class_margin_drop, default: 0.25, unit: log2, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.4"}, doc: "M11 deficit against wild type separating normal from reduced_margin"}
+- {name: org.class_setpoint_gap, default: 1.0, unit: log2, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.4"}, doc: "M11 - M7 above which a hyperglycaemic genotype is a set_point candidate"}
+- {name: org.class_loss_small, default: 0.05, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.4"}, doc: "Death and dedifferentiation components must stay below this for class set_point"}
+- {name: org.class_death_cross, default: 0.2, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.4"}, doc: "L_death at the dx11 crossing separating secretory_failure from cell_loss"}
+- {name: org.class_death_end, default: 0.5, unit: "1", bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.4"}, doc: "L_death at the horizon that makes class cell_loss"}
+- {name: org.t_loss1_y, default: {human: 10.0, mouse: 0.25}, unit: year, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.5: age 30 with start age 20 (human); mouse value not in the SPEC"}, doc: "Simulation time of the first loss-component read-out (column suffix _30)"}
+- {name: org.t_loss2_y, default: {human: 25.0, mouse: 0.5}, unit: year, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.5: age 45 with start age 20 (human); mouse value not in the SPEC"}, doc: "Simulation time of the second loss-component read-out (column suffix _45)"}
+- {name: org.t_loss3_y, default: {human: 40.0, mouse: 1.0}, unit: year, bounds: fixed, role: constant,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.5: age 60 with start age 20 (human); mouse value not in the SPEC"}, doc: "Simulation time of the third loss-component read-out (column suffix _60)"}
+
+# =====================================================================================================================
+# env. / init. : environment knobs and initial state (SPEC 4.5)
+# =====================================================================================================================
+- {name: env.S_target, default: 1.0, unit: fold, bounds: [0.25, 64.0], role: environment,
+   provenance: {tag: ASSUMED, ref: "scenario knob"}, doc: "Final insulin-resistance fold: S(t) = S_mult * S_target^min(t/ramp, 1)"}
+- {name: env.ramp_y, default: {human: 10.0, mouse: 0.1}, unit: year, bounds: [0.01, 40.0], role: environment,
+   provenance: {tag: ASSUMED, ref: "scenario knob"}, doc: "Duration of the geometric ramp of insulin resistance"}
+- {name: env.S_mult, default: 1.0, unit: fold, bounds: [0.1, 64.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: out-of-cell insulin action"}, doc: "Genotype's out-of-cell contribution to insulin resistance; gene handle"}
+- {name: env.ffa_mode, default: 0.0, unit: code, bounds: [0.0, 2.0], role: environment,
+   provenance: {tag: ASSUMED, ref: "scenario knob"}, doc: "Lipid mode code: 0 off, 1 const (env.FFA), 2 obesity ((S - 1)/(S + 2)); Environment.ffa_mode carries the string"}
+- {name: env.FFA, default: 0.0, unit: "1", bounds: [0.0, 1.0], role: environment,
+   provenance: {tag: ASSUMED, ref: "scenario knob"}, doc: "Lipid load in mode const: FFA(t) = clip(FFA_env + FFA_add, 0, 1)"}
+- {name: env.FFA_add, default: 0.0, unit: "1", bounds: [0.0, 1.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: lipid spill-over"}, doc: "Genotype's additive lipid load; gene handle, additive"}
+- {name: env.E, default: 0.0, unit: "1", bounds: [0.0, 4.0], role: environment,
+   provenance: {tag: ASSUMED, ref: "scenario knob"}, doc: "Autoimmune pressure (also the cytokine level cyt): E(t) = E_env(t) + E_add"}
+- {name: env.E_add, default: 0.0, unit: "1", bounds: [0.0, 4.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: immune tolerance"}, doc: "Genotype's additive autoimmune pressure; gene handle, additive"}
+- {name: init.B0, default: 1.0, unit: rel, bounds: [0.0, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "gene handle: developmental start value"}, doc: "Cell number at t = 0 relative to reference: B_k(0) = w_k B0; gene handle (tagged developmental)"}
+- {name: init.age0, default: 20.0, unit: year, bounds: [0.0, 100.0], role: environment,
+   provenance: {tag: ASSUMED, ref: "reference adult; ignored for mouse (c_inf = 1)"}, doc: "Age at t = 0"}
+
+# =====================================================================================================================
+# num. : numerical parameters (SPEC 8.2, 4.7, 5.3). All ASSUMED; step size and tolerances justified by RUN-S / RUN-V.
+# =====================================================================================================================
+- {name: num.dt, default: {human: 5.0, mouse: 0.5}, unit: day, bounds: [0.01, 5.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7, B.2: event times within 0.048 / 0.084 y at 5-day steps; never 10"}, doc: "Fixed time step of days mode"}
+- {name: num.K, default: 3.0, unit: count, bounds: [1.0, 15.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.8; nominal stages use K = 1"}, doc: "Number of heterogeneity classes (default of the API)"}
+- {name: num.horizon_y, default: {human: 40.0, mouse: 1.0}, unit: year, bounds: [0.01, 100.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.5"}, doc: "Default simulation horizon"}
+- {name: num.bisect_rounds, default: 4.0, unit: count, bounds: [0.0, 12.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.3: resolution 0.5/16 = 0.03"}, doc: "Bisection rounds of the margin search"}
+- {name: num.ladder_lo, default: -1.0, unit: log2, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.3"}, doc: "Lowest log2 S_target of the demand ladder (lower censoring bracket)"}
+- {name: num.ladder_hi, default: 4.5, unit: log2, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.3"}, doc: "Highest log2 S_target of the demand ladder (upper censoring bracket)"}
+- {name: num.ladder_step, default: 0.5, unit: log2, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 5.3"}, doc: "Step of the demand ladder in log2 S_target (12 levels)"}
+- {name: num.imm_lo, default: -6.0, unit: log2, bounds: fixed, role: numeric,
+   provenance: {tag: CALIBRATED, ref: "IMM ladder", note: "was -4; the wild type already fails at 2^-4 (B.1 item 10)"}, doc: "Lowest log2 E of the immune ladder"}
+- {name: num.imm_hi, default: 0.0, unit: log2, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.5 scenario IMM"}, doc: "Highest log2 E of the immune ladder"}
+- {name: num.imm_step, default: 1.0, unit: log2, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.5 scenario IMM"}, doc: "Step of the immune ladder in log2 E (7 levels)"}
+- {name: num.newton_iter, default: 4.0, unit: count, bounds: [1.0, 50.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Newton iterations of the organism solve"}
+- {name: num.newton_tol, default: 1.0e-5, unit: "1", bounds: [1.0e-12, 1.0e-2], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Rows with |residual| > newton_tol R_j take the bisection result"}
+- {name: num.newton_fd, default: 1.0e-4, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Relative finite-difference step of the Newton slope (h = newton_fd G)"}
+- {name: num.newton_dn, default: 0.3, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Newton updates are clipped to [-newton_dn G, +newton_up G]"}
+- {name: num.newton_up, default: 0.5, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Newton updates are clipped to [-newton_dn G, +newton_up G]"}
+- {name: num.bisect_iter, default: 45.0, unit: count, bounds: [10.0, 100.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Bisection steps of the organism-solve fall-back"}
+- {name: num.G_lo, default: 0.3, unit: mM, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Lower glucose limit of the organism solve"}
+- {name: num.G_hi, default: 80.0, unit: mM, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Upper glucose limit of the organism solve"}
+- {name: num.gamma_eps, default: 0.004, unit: "1", bounds: [1.0e-5, 0.02], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 3"}, doc: "Perturbation of gamma for the slope of the linearly implicit gamma step"}
+- {name: num.implicit_gamma, default: 1.0, unit: code, bounds: [0.0, 1.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 3, test N04"}, doc: "1 = linearly implicit gamma step (kernel contract); 0 = explicit update, for test N04 only"}
+- {name: num.implicit_store, default: 1.0, unit: code, bounds: [0.0, 1.0], role: numeric,
+   provenance: {tag: CALIBRATED, ref: "numerical stability", note: "explicit store update is unstable at 5-day steps (B.1 item 4)"}, doc: "1 = linearly implicit store update (kernel contract); 0 = explicit Euler, for test N03 only"}
+- {name: num.C_floor, default: 1.0e-3, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 4"}, doc: "Floor of the insulin store C"}
+- {name: num.g_small, default: 1.0e-12, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 4"}, doc: "Below |g dt| = g_small the growth integral phi = expm1(dt g)/g is replaced by dt"}
+- {name: num.B_extinct, default: 1.0e-9, unit: rel, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC B.6"}, doc: "Cell number below which a class is reported as extinct (reporting only)"}
+- {name: num.exp_clip, default: 50.0, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R4)"}, doc: "The exponent of the K(ATP) logistic is clipped to [-exp_clip, exp_clip]"}
+- {name: num.glut_a_max, default: 0.999, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R1)"}, doc: "Upper clip of the transporter occupancy a in (R1)"}
+- {name: num.glut_passes, default: 2.0, unit: count, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R1)"}, doc: "Fixed-point passes of the transport stage (R1)"}
+- {name: num.perk_floor, default: 1.0e-6, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.3.1 (S3)"}, doc: "Floor of slow.perk inside the ER balance"}
+- {name: num.kap_lo, default: 0.05, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.6 step 5"}, doc: "Lower bracket of the bisection on kap in calibrate_reference"}
+- {name: num.kap_hi, default: 5.0, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.6 step 5"}, doc: "Upper bracket of the bisection on kap in calibrate_reference"}
+- {name: num.kap_iter, default: 60.0, unit: count, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.6 step 5"}, doc: "Bisection iterations on kap in calibrate_reference"}
+- {name: num.inv_max, default: 1000.0, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 7.7 state invariants"}, doc: "U and X must stay finite and below this, else the trajectory is invalid"}
+- {name: num.chunk_rows, default: 2000.0, unit: count, bounds: [1.0, 100000.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 7.5; keep batches at or above about 1000 rows (B.2)"}, doc: "Maximum parameter rows per screen chunk"}
+- {name: num.record_every_d, default: 365.0, unit: day, bounds: [0.01, 36500.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 8.4 simulate"}, doc: "Default recording interval of simulate"}
+- {name: num.tierF_rtol, default: 1.0e-6, unit: "1", bounds: [1.0e-12, 1.0e-3], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.2 numerics, B.2: PF 0.3030 / 0.3034 / 0.3033 at three tolerance levels"}, doc: "LSODA relative tolerance of Tier F"}
+- {name: num.tierF_atol, default: 1.0e-9, unit: "1", bounds: [1.0e-15, 1.0e-6], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.2 numerics"}, doc: "LSODA absolute tolerance of Tier F"}
+- {name: num.tierF_max_step_ms, default: 200.0, unit: ms, bounds: [1.0, 1.0e+6], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.2 numerics (no effect on the result, RUN-V)"}, doc: "Maximum LSODA step of Tier F"}
+- {name: num.tierF_equil_min, default: 60.0, unit: min, bounds: [0.0, 600.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.2 numerics"}, doc: "Tier F equilibration at 3 mM before a staircase"}
+- {name: num.tierF_level_min, default: 80.0, unit: min, bounds: [1.0, 600.0], role: numeric,
+   provenance: {tag: CALIBRATED, ref: "Tier F protocol", note: "20 min is too short: 4-min bursts, pools relax over 20-25 min (B.1 item 12)"}, doc: "Tier F simulated time per glucose level"}
+- {name: num.tierF_window_min, default: 30.0, unit: min, bounds: [1.0, 600.0], role: numeric,
+   provenance: {tag: CALIBRATED, ref: "Tier F protocol", note: "average over the last 30 min of each level (B.1 item 12)"}, doc: "Tier F averaging window at the end of each level"}
+- {name: num.tierF_V_active, default: -50.0, unit: mV, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.2 numerics"}, doc: "Plateau fraction of Tier F = fraction of time with V above this"}
+- {name: num.tierF_G_steady_max, default: 13.0, unit: mM, bounds: fixed, role: numeric,
+   provenance: {tag: CALIBRATED, ref: "F6P runaway", note: "Tier F has no steady state above 13 mM: staircases, the audit and the flux identity stop there (SPEC 4.2 point 3)"}, doc: "Highest glucose at which Tier F is used as a steady-state reference"}
+- {name: num.tierF_step_max_min, default: 40.0, unit: min, bounds: fixed, role: numeric,
+   provenance: {tag: CALIBRATED, ref: "F6P runaway", note: "protocols at 16.7 mM (F17, F20, F25) are limited to 40 min after the step (SPEC 4.2 point 3)"}, doc: "Longest Tier F simulation after a step above tierF_G_steady_max"}
+- {name: num.hours_rtol, default: 1.0e-6, unit: "1", bounds: [1.0e-12, 1.0e-3], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.3.6, B.2"}, doc: "LSODA relative tolerance of hours mode"}
+- {name: num.hours_atol, default: 1.0e-9, unit: "1", bounds: [1.0e-15, 1.0e-6], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.3.6, B.2"}, doc: "LSODA absolute tolerance of hours mode"}
+- {name: num.hours_init_d, default: 200.0, unit: day, bounds: [1.0, 2000.0], role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.3.6 initial state: 200 days with the hazard off"}, doc: "Integration time that defines the hours-mode start state"}
+- {name: num.decoy_1, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "SPEC 6.7 controls: read by no equation"}, doc: "Decoy parameter 1 (negative control; must never appear in a ranked table)"}
+- {name: num.decoy_2, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "SPEC 6.7 controls: read by no equation"}, doc: "Decoy parameter 2"}
+- {name: num.decoy_3, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "SPEC 6.7 controls: read by no equation"}, doc: "Decoy parameter 3"}
+- {name: num.decoy_4, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "SPEC 6.7 controls: read by no equation"}, doc: "Decoy parameter 4"}
+- {name: num.decoy_5, default: 1.0, unit: rel, bounds: [0.01, 3.0], role: gene_handle,
+   provenance: {tag: ASSUMED, ref: "SPEC 6.7 controls: read by no equation"}, doc: "Decoy parameter 5"}

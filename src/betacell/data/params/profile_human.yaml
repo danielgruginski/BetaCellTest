@@ -1,0 +1,19 @@
+# Human profile overlay (SPEC 3.4): the research question. Applied on top of registry.yaml by
+# ParamRegistry.load("human"); a calibrated overlay (calibrated_human.yaml, written by the calibration unit) is
+# applied last if present.
+#
+# Species-specific DEFAULTS are written in registry.yaml as {human: ..., mouse: ...}. This file carries what is
+# specific to the profile beyond the default: provenance, bounds, domain, ensemble, gsd or doc of an existing
+# parameter. Format: `overrides` is a list of {name, [default], [bounds | bounds_rel], [domain], [ensemble], [gsd],
+# [provenance], [doc]}; a name that is not in the registry is an error.
+profile: human
+description: "Human profile: fasting 5.0 mM, activity threshold 3.75 mM, 5-day steps, 40-year horizon from age 20"
+overrides:
+  - name: fast.G_thr
+    provenance: {tag: CAL, ref: "F03", note: "human threshold 3-5 mM SNIPPET; at least 1.5 mM below mouse"}
+  - name: fast.J_half
+    provenance: {tag: CAL, ref: "F03"}
+  - name: fast.K_amp
+    provenance: {tag: CAL, ref: "F16,F23"}
+  - name: slow.k_mut
+    provenance: {tag: CAL, ref: "G11", note: "10: dx7 at 0.32 y with m_frac 0.5 (RUN-V)"}

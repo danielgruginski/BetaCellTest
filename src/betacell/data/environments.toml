@@ -1,0 +1,224 @@
+# Standard scenarios and drug clamps (SPEC 4.5). Read with betacell.types.load_environments();
+# organism/environment.py: load_scenario(scenario_id, profile, n) turns a [scenario.<ID>] table into an Environment.
+#
+# [scenario.<ID>] keys
+#   profiles     list of profiles the scenario is defined for
+#   mode         "days" (lifetime kernel, 4.7) or "hours" (in-vitro protocol, 4.3.6)
+#   use          what the scenario is for (free text)
+# days mode - every knob that is not given takes the registry default of the profile
+# (env.S_target, env.ramp_y, env.FFA, env.E, init.age0, num.horizon_y; ffa_mode "off"):
+#   S_target     final insulin-resistance fold
+#   ramp_y       duration of the geometric ramp, years
+#   ffa_mode     "off" | "const" | "obesity"
+#   FFA          lipid load in mode "const"
+#   E            autoimmune pressure
+#   E_schedule   [[t_start_y, value], ...] piecewise-constant pressure
+#   events       [{t_years, kind, name, value}, ...]; t_years = simulation time since t = 0;
+#                kind = "remove_cells" (B *= 1 - value) | "set_param" | "scale_param"
+#   horizon_y    simulated years
+#   ladder       {knob = "S_target" | "E", log2_lo, log2_hi, log2_step}: the scenario is a family of environments,
+#                one per level knob = 2^level (levels log2_lo, log2_lo + log2_step, ..., log2_hi)
+#   margin       name of the margin phenotype read from the ladder (5.3)
+# hours mode:
+#   glucose_mM   medium glucose
+#   hours        protocol length
+#   FFA          lipid load (palmitate-like: 1)
+#   stimuli      [{t_hours, kind, name, value}, ...] parameter clamps switched at t_hours
+#
+# [drug.<name>] : saturating-drug clamps; sizes are protocol assumptions, not gene effects.
+#   kind = "scale_param" | "set_param" on parameter `name` with `value` (Tier R / slow layer);
+#   tierF = {kind, name, value}: the same clamp on the Tier F parameter set, where one exists;
+#   kind = "incretin": sets the incretin state inc = value.
+
+[meta]
+schema = 1
+spec = "SPEC 4.5"
+
+# ---------------------------------------------------------------------------------------------------------------------
+# days mode, human
+# ---------------------------------------------------------------------------------------------------------------------
+[scenario.REF]
+profiles = ["human", "mouse"]
+mode = "days"
+use = "reference individual, drift tests; horizon 40 y (human, age 20-60), 1 y (mouse)"
+S_target = 1.0
+ffa_mode = "off"
+E = 0.0
+
+[scenario.DEM]
+profiles = ["human"]
+mode = "days"
+use = "demand ladder for the margins M7 and M11; level log2 S = 1 is scenario STD, level 0 is REF"
+ladder = {knob = "S_target", log2_lo = -1.0, log2_hi = 4.5, log2_step = 0.5}
+margin = "M7,M11"
+ramp_y = 10.0
+horizon_y = 40.0
+ffa_mode = "off"
+E = 0.0
+
+[scenario.STD]
+profiles = ["human"]
+mode = "days"
+use = "standard environment for fixed-environment outcomes"
+S_target = 2.0
+ffa_mode = "off"
+E = 0.0
+
+[scenario.OB]
+profiles = ["human"]
+mode = "days"
+use = "demand ladder under lipid load: margin M11_ob"
+ladder = {knob = "S_target", log2_lo = -1.0, log2_hi = 4.5, log2_step = 0.5}
+margin = "M11_ob"
+ramp_y = 10.0
+horizon_y = 40.0
+ffa_mode = "obesity"
+E = 0.0
+
+[scenario.IMM]
+profiles = ["human"]
+mode = "days"
+use = "immune ladder for the margin M_imm (lowest level -6: the wild type already fails at 2^-4)"
+ladder = {knob = "E", log2_lo = -6.0, log2_hi = 0.0, log2_step = 1.0}
+margin = "M_imm"
+S_target = 1.0
+ffa_mode = "off"
+
+[scenario.PX50]
+profiles = ["human"]
+mode = "days"
+use = "remove 50% of the cells at age 30 (tests O04, O06)"
+S_target = 1.0
+ffa_mode = "off"
+E = 0.0
+events = [{t_years = 10.0, kind = "remove_cells", value = 0.5}]
+
+# ---------------------------------------------------------------------------------------------------------------------
+# days mode, mouse anchors
+# ---------------------------------------------------------------------------------------------------------------------
+[scenario.M-REF]
+profiles = ["mouse"]
+mode = "days"
+use = "mouse reference"
+S_target = 1.0
+ffa_mode = "off"
+E = 0.0
+
+[scenario.M-HFD]
+profiles = ["mouse"]
+mode = "days"
+use = "high-fat diet: S_target = 3 over 0.1 y with FFA = 0.5 (E09)"
+S_target = 3.0
+ramp_y = 0.1
+ffa_mode = "const"
+FFA = 0.5
+E = 0.0
+
+[scenario.M-PX60]
+profiles = ["mouse"]
+mode = "days"
+use = "remove 60% of the cells at t = 0 (O05)"
+S_target = 1.0
+ffa_mode = "off"
+E = 0.0
+events = [{t_years = 0.0, kind = "remove_cells", value = 0.6}]
+
+[scenario.M-PX90]
+profiles = ["mouse"]
+mode = "days"
+use = "remove 90% of the cells at t = 0 (O05)"
+S_target = 1.0
+ffa_mode = "off"
+E = 0.0
+events = [{t_years = 0.0, kind = "remove_cells", value = 0.9}]
+
+# ---------------------------------------------------------------------------------------------------------------------
+# hours mode (in-vitro protocols S01-S09)
+# ---------------------------------------------------------------------------------------------------------------------
+[scenario.VITRO-G5]
+profiles = ["human", "mouse"]
+mode = "hours"
+use = "culture at 5.5 mM for 96 h: baseline of S06; start state of every hours-mode protocol"
+glucose_mM = 5.5
+hours = 96.0
+
+[scenario.VITRO-G11]
+profiles = ["human", "mouse"]
+mode = "hours"
+use = "culture at 11 mM for 96 h"
+glucose_mM = 11.0
+hours = 96.0
+
+[scenario.VITRO-G25]
+profiles = ["human", "mouse"]
+mode = "hours"
+use = "culture at 25 mM for 96 h (S06, S09)"
+glucose_mM = 25.0
+hours = 96.0
+
+[scenario.VITRO-TG]
+profiles = ["human", "mouse"]
+mode = "hours"
+use = "SERCA block (thapsigargin) from t = 0 at 5.5 mM (S01, S02)"
+glucose_mM = 5.5
+hours = 96.0
+stimuli = [{t_hours = 0.0, kind = "set_param", name = "fast.serca", value = 0.02}]
+
+[scenario.VITRO-TG-PULSE]
+profiles = ["human", "mouse"]
+mode = "hours"
+use = "2 h thapsigargin pulse, then washout; markers read at 24 h (S03)"
+glucose_mM = 5.5
+hours = 24.0
+stimuli = [{t_hours = 0.0, kind = "set_param", name = "fast.serca", value = 0.02}, {t_hours = 2.0, kind = "set_param", name = "fast.serca", value = 1.0}]
+
+[scenario.VITRO-FFA]
+profiles = ["human", "mouse"]
+mode = "hours"
+use = "palmitate-like lipid load FFA = 1 at 5.5 mM for 96 h (S07)"
+glucose_mM = 5.5
+hours = 96.0
+FFA = 1.0
+
+# ---------------------------------------------------------------------------------------------------------------------
+# drug clamps
+# ---------------------------------------------------------------------------------------------------------------------
+[drug.sulfonylurea]
+kind = "scale_param"
+name = "fast.gbar_KATP"
+value = 0.02
+tierF = {kind = "scale_param", name = "fastF.gbar_KATP", value = 0.02}
+note = "CALIBRATED: F21 (x0.03 gave a mouse active fraction of 0.27 at 3 mM, target > 0.3)"
+
+[drug.diazoxide]
+kind = "scale_param"
+name = "fast.f_ATP"
+value = 10.0
+tierF = {kind = "scale_param", name = "fastF.k_tt", value = 10.0}
+note = "CALIBRATED: F20 (x5 left the human profile at threshold at 16.7 mM)"
+
+[drug.nifedipine]
+kind = "scale_param"
+name = "fast.g_Ca"
+value = 0.1
+tierF = {kind = "scale_param", name = "fastF.g_Ca", value = 0.1}
+note = "ASSUMED saturating block of L-type Ca channels (F25)"
+
+[drug.thapsigargin]
+kind = "set_param"
+name = "fast.serca"
+value = 0.02
+tierF = {kind = "scale_param", name = "fastF.nu_SERCA", value = 0.02}
+note = "ASSUMED saturating SERCA block (F24, S01-S03)"
+
+[drug.glp1]
+kind = "incretin"
+value = 1.0
+note = "GLP-1: incretin state inc = 1 (F27)"
+
+[drug.kcl]
+kind = "set_param"
+name = "fastF.K_o"
+value = 30.0
+tierF = {kind = "set_param", name = "fastF.K_o", value = 30.0}
+note = "KCl 30 mM, Tier F only (F22)"

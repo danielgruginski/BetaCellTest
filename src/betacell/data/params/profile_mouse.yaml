@@ -1,0 +1,35 @@
+# Mouse profile overlay (SPEC 3.4): where most validation facts come from. Applied on top of registry.yaml by
+# ParamRegistry.load("mouse"); a calibrated overlay (calibrated_mouse.yaml) is applied last if present.
+# Format: see profile_human.yaml. One parameter set cannot pass both species' tests; every reported number names
+# its profile.
+profile: mouse
+description: "Mouse profile: fasting 6.0 mM, activity threshold 6.0 mM, 0.5-day steps, 1-year horizon, no age decline of replication"
+overrides:
+  - name: fast.G_thr
+    provenance: {tag: CAL, ref: "F02", note: "mouse threshold 5-7 mM SNIPPET"}
+  - name: fast.J_half
+    provenance: {tag: CAL, ref: "F02"}
+  - name: fast.K_amp
+    provenance: {tag: CAL, ref: "F15,F23"}
+  - name: slow.k_mut
+    provenance: {tag: CAL, ref: "G09", note: "26: 9 mM crossed at 5.6 weeks with m_frac 0.25 (RUN-V)"}
+  - name: slow.h0
+    provenance: {tag: RECALLED, ref: "mouse beta-cell turnover 1-3 %/day"}
+  - name: slow.rho0
+    provenance: {tag: RECALLED, ref: "mouse beta-cell turnover 1-3 %/day"}
+  - name: slow.h_max
+    provenance: {tag: CAL, ref: "G09"}
+  - name: slow.F_rho
+    provenance: {tag: ASSUMED, ref: "rodent replication is more inducible than human"}
+  - name: slow.c_inf
+    provenance: {tag: ASSUMED, ref: "no age decline of inducible replication within the 1-year horizon"}
+  - name: org.G_fast_ref
+    provenance: {tag: CAL, ref: "O05,G02", note: "mouse reference fasting 6.0 mM ASSUMED"}
+  - name: org.G_dx7
+    provenance: {tag: ASSUMED, ref: "mouse diagnostic threshold; reference fasting is 6.0 mM"}
+  - name: org.G_dx11
+    provenance: {tag: ASSUMED, ref: "mouse decompensation threshold; 0.6 mM below the renal cap of 14.51 mM"}
+  - name: org.A1c_dx
+    provenance: {tag: ASSUMED, ref: "HbA1c criterion off in the mouse profile (coded 1e9)"}
+  - name: org.sustain_d
+    provenance: {tag: ASSUMED, ref: "14 days sustained (mouse)"}
