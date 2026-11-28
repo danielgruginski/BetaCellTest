@@ -747,6 +747,26 @@ def test_summary_robust_calls_and_candidate_tables():
     assert epistasis.candidate_tables(nom)["synergy"]["set_id"].tolist() == ["slow.aox+slow.q_mph"]
 
 
+def test_summary_probabilities_use_the_relevance_floor():
+    """SPEC 7.7 item 3: ``P_syn = P(eps_M < -0.25)`` and ``P_res = P(eps_M > 0.25)`` - the relevance floor, not
+    the sign of ``eps_M``. Ten members with hand-made scores between -0.40 and +0.40."""
+    values = np.array([-0.40, -0.30, -0.26, -0.24, -0.10, 0.0, 0.10, 0.24, 0.26, 0.40])
+    eps = pd.DataFrame({
+        "set_id": "a+b", "order": 2, "phenotype": "M11", "member_id": np.arange(10), "eps_M": values,
+        "eps_F": 0.0, "eps_min": values, "eps_scaled": values, "tau": 0.15,
+        "class": np.where(values < -0.15, "synergistic", np.where(values > 0.15, "buffering", "additive")),
+        "censored": 0, "eps_add": values, "M_set": 2.0 + values, "M_additive": 2.0, "M_worst": 2.0,
+        "synthetic": False, "sign_epistasis": False, "definition_driven": False, "complete": True})
+    genotypes = pd.DataFrame({"genotype_id": ["WT", "a", "b", "a+b"], "loci": [[], ["a"], ["b"], ["a", "b"]]})
+    evals = pd.DataFrame({"genotype_id": np.repeat(["WT", "a", "b", "a+b"], 10), "member_id": np.tile(np.arange(10), 4),
+                          "t_dx7": np.nan, "t_dx11": np.nan})
+    row = epistasis.summarize(eps, evals, genotypes).iloc[0]
+    assert row["P_syn"] == pytest.approx(0.3) and row["P_res"] == pytest.approx(0.2)        # 3 below -0.25, 2 above
+    assert row["median"] == pytest.approx(-0.05) and row["n_members"] == 10 and not row["robust"]
+    loose = epistasis.summarize(eps, evals, genotypes, relevance=0.05).iloc[0]
+    assert loose["P_syn"] == pytest.approx(0.5) and loose["P_res"] == pytest.approx(0.4)
+
+
 def test_modules_table():
     model = planted_model(pairs={("slow.aox", "slow.q_mph"): -6.0})
     x = {"slow.aox": -0.4, "slow.q_mph": -0.4, "slow.fold": -0.5, "fast.v_GK": -0.3}
@@ -1401,14 +1421,12 @@ def test_toy_backend_defaults_and_backend_pickles(reg_human):
 
 
 def test_catalog_backend_runs_the_toy_kernel_on_catalog_loci(tmp_path):
-    """Integration with the gene layer (U5); skipped while the packaged catalog cannot be loaded."""
-    try:
-        from betacell.genes.catalog import load_catalog
-        registry = ParamRegistry.load("human", calibrated=False)
-        catalog = load_catalog(registry=registry)
-        catalog.panel("core")
-    except Exception as err:                                                    # noqa: BLE001 - another unit's code
-        pytest.skip(f"gene catalog not available: {type(err).__name__}: {err}")
+    """Integration with the gene layer (U5). The packaged catalog must load: a broken catalog fails this test
+    instead of skipping it."""
+    from betacell.genes.catalog import load_catalog
+    registry = ParamRegistry.load("human", calibrated=False)
+    catalog = load_catalog(registry=registry)
+    catalog.panel("core")
     backend = runner.CatalogBackend(catalog, "core", ToyEvaluator())
     core = backend.loci(make_cfg(tmp_path))
     assert len(core) == 79 and len({l.gene for l in core}) == 77 and space.count_sets(core, 2) == 3078

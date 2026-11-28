@@ -177,6 +177,12 @@ def test_wild_type_rows_copy_environment_and_numerics_only(human):
     wt = wild_type_rows(rows, human.ref[1])
     assert wt.n == 2 and wt.scalar("fast.v_GK") == 1.0 and wt.scalar("num.horizon_y") == 3.0
     np.testing.assert_array_equal(wt["env.E"][:, 0], [0.0, 0.25])
+    # out-of-cell and start-value GENE HANDLES are genotype, not environment: the wild type keeps its own
+    # (SPEC 5.1 "the same member's wild-type run"; an INSR-like or developmental allele must not move its control)
+    handles = {"env.S_mult": 2.0, "env.E_add": 0.4, "env.FFA_add": 0.3, "init.B0": 0.5, "org.G_ren": 7.0}
+    wt2 = wild_type_rows(rows.replace(handles), human.ref[1])
+    for name in handles:
+        assert wt2.scalar(name) == human.p.scalar(name), name
     bare = human.ref[1].take([0])
     object.__setattr__(bare, "wt", None)
     with pytest.raises(ValueError, match="wild-type rows"):
@@ -728,6 +734,72 @@ def test_critical_margins_contract(human):
         critical_margins(human.p, human.ref[1], scenario="M-REF")
     with pytest.raises(ValueError, match="no ladder"):
         critical_margins(human.p, human.ref[1], scenario="STD")
+
+
+def test_first_failure_brackets_censoring_and_the_nonmonotone_flag():
+    """SPEC 5.3 steps 2 and the monotonicity check, on a hand-made ladder: the first failing level gives the
+    bracket; failing at the lowest level / at none censors the margin; a NON-failing level above a failing one
+    sets ``nonmonotone`` (and only then)."""
+    levels = np.array([-1.0, -0.5, 0.0, 0.5, 1.0])
+    failed = np.array([[False, False, True, True, True],        # first failure at level 0.0: bracket (-0.5, 0.0)
+                       [True, True, True, True, True],          # fails everywhere: censored low
+                       [False, False, False, False, False],     # never fails: censored high
+                       [False, True, False, True, True],        # fails at -0.5, not at 0.0: non-monotone
+                       [True, False, False, False, False],      # censored low AND non-monotone
+                       [False, False, False, False, True]])     # first failure at the top level
+    lo, hi, censor, nonmonotone = margins_module._first_failure(failed, levels)
+    np.testing.assert_array_equal(censor, [0, -1, 1, 0, -1, 0])
+    np.testing.assert_array_equal(nonmonotone, [False, False, False, True, True, False])
+    np.testing.assert_array_equal(lo[[0, 3, 5]], [-0.5, -1.0, 0.5])
+    np.testing.assert_array_equal(hi[[0, 3, 5]], [0.0, -0.5, 1.0])
+    assert censor.dtype == np.int8 and nonmonotone.dtype == bool
+
+
+def test_bisected_margin_brackets_the_event(human):
+    """SPEC 5.3 steps 3-4: the reported margin is the midpoint of a bracket of width 0.5 / 2^rounds whose lower
+    end has no event and whose upper end has one. Checked by simulating both ends directly (5-year horizon), for
+    both events, so that a bisection that keeps the wrong half cannot pass."""
+    rows = short(genotype_rows(human, ["wt", PERK_HOM, WFS1_HOM]), 5.0)
+    ref = human.ref[1]
+    m = critical_margins(rows, ref)
+    half = 0.5 / 2 ** 4 / 2.0                              # half width of the final bracket
+    checked = 0
+    for name, margin, censor in (("t_dx7", m.M7, m.c7), ("t_dx11", m.M11, m.c11)):
+        for i in np.flatnonzero(censor == 0):
+            env = load_scenario("DEM", "human", 2, registry=human.reg).with_changes(
+                S_target=2.0 ** np.array([margin[i] - half, margin[i] + half]))
+            tr = simulate(rows.take([i]), env, ref=ref, years=5.0)
+            t = getattr(tr, name)
+            assert np.isnan(t[0]) and not np.isnan(t[1]), (name, i, margin[i], t)
+            checked += 1
+    assert checked >= 3                                    # open brackets exist for both events
+    # more rounds refine inside the coarser bracket, fewer rounds contain the finer one
+    coarse = critical_margins(rows, ref, rounds=1)
+    open_both = (m.c7 == 0) & (coarse.c7 == 0)
+    assert open_both.any() and (np.abs(coarse.M7[open_both] - m.M7[open_both]) < 0.125).all()
+
+
+def test_sec11_is_evaluated_at_the_state_after_the_step(human):
+    """SPEC 4.7 step 5: ``Sec11 = SUM_k B_k Id_k ISR_k(11 mM, inc = 0) / Sec11_ref`` with the NEW slow state
+    (one Tier R call after the updates), not with the modifiers the organism solve of the step used."""
+    from betacell.fast.reduced import tier_r
+    from betacell.organism.readouts import secretory_capacity
+    from betacell.types import FastMods
+
+    p, ref = genotype_rows(human, [INS_MIS, KATP_STRONG, "wt"]), human.ref[3]
+    st = init_state(p, ref, 3)
+    env_now = env_at(load_scenario("REF", "human", 3, registry=human.reg), 0.0, p)
+    G = None
+    for _ in range(6):                                     # a month: store, gamma and SERCA are moving
+        old = st.copy()
+        out = step(p, ref, st, env_now, 5.0, G)
+        G = out.G
+    mods = lambda s: FastMods(gamma=s.gamma, m_ox=s.Mh * p["fast.mt"], s_ER=s.s_ER, C=s.C)
+    at_new = secretory_capacity(st.B, st.Id, tier_r(11.0, p, mods(st), 0.0, ref).ISR, ref.Sec11_ref)
+    at_old = secretory_capacity(st.B, st.Id, tier_r(11.0, p, mods(old), 0.0, ref).ISR, ref.Sec11_ref)
+    np.testing.assert_allclose(out.Sec11, at_new, rtol=1e-13)
+    assert np.abs(at_old[:2] / at_new[:2] - 1.0).min() > 1e-3          # the two differ for the moving genotypes
+    assert out.Sec11[2] == pytest.approx(1.0, abs=1e-12)               # the reference individual stays at 1
 
 
 def test_environment_parameters_of_a_row_reach_the_ladder(human):

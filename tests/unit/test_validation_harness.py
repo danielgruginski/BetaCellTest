@@ -162,12 +162,11 @@ def interactions():
 
 @pytest.fixture(scope="module")
 def catalog():
-    """The gene catalog of build unit U5; tests that need it are skipped while it does not load."""
-    catalog_mod = pytest.importorskip("betacell.genes.catalog")
-    try:
-        return catalog_mod.load_catalog()
-    except Exception as err:                    # the catalog belongs to another unit; report, do not fail here
-        pytest.skip(f"gene catalog does not load: {err}")
+    """The gene catalog of build unit U5. It must load: a broken catalog fails the tests that need it instead of
+    skipping them."""
+    from betacell.genes.catalog import load_catalog
+
+    return load_catalog()
 
 
 @pytest.fixture(scope="module")
@@ -411,7 +410,7 @@ class TestCatalogCrossCheck:
         assert modules <= {g.module for g in catalog.genes.values()}
 
     def test_genotype_strings_parse(self, catalog, targets):
-        genotype_mod = pytest.importorskip("betacell.genes.genotype")
+        import betacell.genes.genotype as genotype_mod
         n = 0
         for i in IDS_94:
             for text in filter(None, (s.strip() for s in targets.test(i).genotype.split(";"))):

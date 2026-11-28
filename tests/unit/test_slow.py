@@ -1214,7 +1214,7 @@ def test_hours_iapp_state(p_human):
 # ---------------------------------------------------------------------------------------------------------------------
 def real_reference(p: ParamSet, K: int = 1):
     """(tier_r, Reference) of the wild-type row ``p``: SPEC 4.6 with the fed point from a scalar root find."""
-    reduced = pytest.importorskip("betacell.fast.reduced")
+    import betacell.fast.reduced as reduced           # hard import: a broken fast layer must fail, not skip
     tier_r = reduced.tier_r
     ref0 = Reference.build(1, K, **reduced.reference_constants(p))
     mods = ref_mods(1)

@@ -117,6 +117,13 @@ def test_n06_zero_secretion_gives_the_renal_limited_glucose(p):
     assert dead.G[:, 0] == pytest.approx([14.5107, 22.2462], abs=1e-4)
     # exact balance without insulin: E_G0 G + renal loss = R
     assert p["org.E_G0"][:, 0] * dead.G + renal_loss(dead.G, p) == pytest.approx(R, rel=1e-9)
+    # the solver's residual reads the ROW's renal threshold (gene handle org.G_ren, e.g. HNF1A x0.7): the
+    # renal-limited glucose follows it row by row, with both methods
+    rows = p.replace({"org.G_ren": [7.0, 10.0, 12.5]})
+    for method in ("newton", "bisect"):
+        sol = solve_glucose(silent, rows, 1.0, glucose_supply(rows), method=method)
+        assert sol.G == pytest.approx(renal_cap(rows), abs=1e-3)
+        assert np.all(np.diff(sol.G, axis=1) > 1.0)                 # 7.0 -> 10.0 -> 12.5 mM moves the cap by > 1 mM
 
 
 def test_n06_fallbacks_are_rare_on_a_warm_started_panel(p, rng):
@@ -349,7 +356,7 @@ _PROTO_SOLVES = {
 
 def _tier_r_setup(p, profile, K=1):
     """Batch of the prototype states with Tier R wired in the way the engine does it."""
-    reduced = pytest.importorskip("betacell.fast.reduced")
+    import betacell.fast.reduced as reduced           # hard import: a broken fast layer must fail, not skip
     from betacell.types import FastMods, Reference
 
     cases = _PROTO_SOLVES[profile]
@@ -384,7 +391,7 @@ def test_regression_tier_r_loop_reproduces_the_prototype_roots(p, profile, K):
 def test_n07_tier_r_loop_rows_are_bitwise_independent_of_their_batch(p, profile):
     """The solver with the real secretion map: every prototype state alone equals its row in the batch, with the
     cold start of a first step (some rows fall back to bisection) and with a warm start."""
-    reduced = pytest.importorskip("betacell.fast.reduced")
+    import betacell.fast.reduced as reduced           # hard import: a broken fast layer must fail, not skip
     from betacell.types import FastMods, Reference
 
     fn, S, G_proto, _ = _tier_r_setup(p, profile, K=3)
@@ -427,7 +434,7 @@ def test_regression_reference_individual_of_spec_4_4(reg_human, reg_mouse, runv_
 
 
 def test_tier_r_loop_residual_is_monotone(p, profile):
-    reduced = pytest.importorskip("betacell.fast.reduced")
+    import betacell.fast.reduced as reduced           # hard import: a broken fast layer must fail, not skip
     from betacell.types import Reference
 
     ref = Reference.build(1, 1, kappa_I=_PROTO_KAPPA_I[profile], **reduced.reference_constants(p))
