@@ -1,0 +1,1911 @@
+# Acceptance targets of betacell (SPEC section 9). Data, not code: loaded by betacell.validation.registry.
+#
+# EPISTEMIC STATUS (SPEC 0, 9): every pass range below is an ASSUMED tolerance around a fact that is at best SNIPPET
+# (a search digest; no full text was opened by anyone). The recorded statuses are those of the prototypes at the
+# defaults of SPEC v1.0: Appendix B.3 (RUN-V) is the current status; where B.3 has no entry the status column of
+# SPEC 9.1-9.5 is quoted with its own run tag. Nothing here is a measurement on patients or animals.
+#
+# One entry = one test of SPEC 9.1-9.5 (id is the stable key of SPEC 3.2). An entry expands into one row per
+# (profile, model, metric) of its `checks`.
+#
+# Test keys
+#   id, title, layer (numerics | control | fast | slow | organism | gene | interaction), spec (table section),
+#   profile (human | mouse | both | any)        default profile of the checks; `both` expands to two rows,
+#                                               `any` = profile-independent software test (one row)
+#   model   (R | F | R-vs-F | hours | days | any | software)      default model / mode of the checks
+#   tier    (hard | hard-q | soft | info)       default tier of the checks
+#   split   (calibration | holdout | none)      `none` = the SPEC table gives no split ("-")
+#   was_split: holdout                          row moved to calibration by SPEC B.1 item 14 (no longer evidence)
+#   calibrates: [constants set on this test]
+#   protocol: protocol -> metric, as worded in the SPEC table
+#   provenance: {tag, ref, note}                provenance of the pass ranges (mandatory)
+#   status: {result: pass | fail | partial | weak | info | n/r, run: <tag>, source: <SPEC section>, measured: text}
+#   quarantine: [scope ids]                     hard-q tests only (see quarantine_scopes)
+#   labels: [label ids]                         9.6 labels that hang on this test
+#   genotype, mapping, scenario, drug           gene anchors and protocols (catalog allele ids, environments.toml ids)
+#   interaction: E..                            9.5 rows: the entry of interactions.yaml
+#   owner, pytest                               9.1 rows: build unit and pytest file that carry the unit test
+# Check keys
+#   metric          name the protocol must return (unique within test, profile and model)
+#   lo / hi         closed bounds; ge / le are synonyms; gt / lt are strict bounds (the SPEC's ">" and "<")
+#   units           "bool" rows expect lo = hi = 1 (true) or 0 (false); "count" rows are integers
+#   ref             value recorded in the SPEC at its defaults (scalar or {human: .., mouse: ..});
+#                   the recorded row status (pass / fail) is computed from ref and the range
+#   ref_status      pass | fail, only for rows whose result the SPEC states without a number; never given together
+#                   with a contradicting ref. Rows with neither are n/r (not run by any prototype); a ref on a row
+#                   without a pass range is recorded as info
+#   ref_run         run tag of ref if it differs from status.run
+#   profile, model, tier, provenance            overrides of the test-level values
+#   expected_fail   true = registered expected failure (SPEC 4.2: published Tier F misses)
+#   doc             exact definition of the metric
+schema: 1
+description: "SPEC v1.0 sections 9.1-9.5 with the Appendix B.1 bookkeeping changes and the Appendix B.3 scoreboard (RUN-V) as recorded status"
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Quarantine scopes (SPEC 9.6). A failing hard-q test quarantines the scopes it names. The first three are the sets
+# quarantined at the defaults of SPEC v1.0; the two whole-module scopes are what G09 would quarantine if it failed.
+# Scope ids equal the caveat ids used in data/genes/*.yaml and panels.yaml.
+# ---------------------------------------------------------------------------------------------------------------------
+quarantine_scopes:
+  - id: perk_arm
+    label: "PERK arm"
+    modules: [er_upr]
+    handles: [slow.perk, slow.K_att]
+    genes: [EIF2AK3, EIF2S1, EIF2B1, PPP1R15B]
+    profiles: [human, mouse]
+    tests: [G12, E09]
+    note: "G12 timing fails in the mouse profile (9.8 weeks, window 2-6) and E09 shows no synergy on M-HFD; the human EIF2AK3 phenotype is carried by an assumed start value (init.B0 x0.2), not by the PERK lesion (SPEC B.7 item 2). No result on these genes should be read as mechanistic."
+  - id: ins_misfold_x_chop_mouse
+    label: "dominant INS misfolding x CHOP in the mouse profile"
+    modules: [insulin_gene, er_upr]
+    alleles: [INS_misfold, DDIT3_null]
+    combination: true
+    profiles: [mouse]
+    tests: [G10, E01]
+    note: "complete loss of CHOP prevents diabetes instead of delaying it (over-rescue); half dosage delays onset 5.6 -> 15.5 weeks (RUN-V, SPEC B.7 item 3)"
+  - id: katp_lof_human_severity
+    label: "human severity of K(ATP) loss (direction only)"
+    modules: [katp_channels]
+    handles: [fast.gbar_KATP]
+    alleles: [KCNJ11_lof, ABCC8_lof]
+    profiles: [human]
+    tests: [G08]
+    note: "biallelic K(ATP) loss gives 4.69 mM fasting glucose, not hypoglycaemia (target < 3.5 mM): mouse-like; direction only (SPEC B.7 item 4)"
+  - id: er_upr
+    label: "ER folding and UPR (whole module)"
+    modules: [er_upr]
+    whole_module: true
+    profiles: [human, mouse]
+    tests: [G09]
+    note: "the Akita anchor (dominant misfolding -> ER stress -> loss of cells) is the validation of the module; passes at the defaults of SPEC v1.0"
+  - id: insulin_gene
+    label: "insulin gene and translation fidelity (whole module)"
+    modules: [insulin_gene]
+    whole_module: true
+    profiles: [human, mouse]
+    tests: [G09]
+    note: "the Akita anchor validates the dominant-misfolding handle (slow.m_frac, slow.k_mut); passes at the defaults of SPEC v1.0"
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Labels of SPEC 9.6 that are not quarantines.
+# ---------------------------------------------------------------------------------------------------------------------
+labels:
+  - id: hnf1a_course
+    kind: direction_only
+    alleles: [HNF1A_lof]
+    profiles: [human]
+    until_pass: [G14]
+    note: "human results for HNF1A are 'direction only' until G14 passes: the mapping gives 6.4 mM from t = 0, not a delayed progressive course"
+  - id: ins_misfold_timing_human
+    kind: direction_only
+    alleles: [INS_misfold]
+    profiles: [human]
+    until_pass: [G14]
+    note: "human results for INS misfolding timing are 'direction only' until G14 passes (SPEC 9.6)"
+  - id: wfs1_leak
+    kind: calibrated_severity
+    alleles: [WFS1_lof]
+    tests: [G13]
+    note: "WFS1 passes G13 only through a magnitude calibrated on that anchor (fast.leak x5): 'calibrated severity'"
+  - id: eif2ak3_start_value
+    kind: calibrated_severity
+    alleles: [EIF2AK3_lof]
+    tests: [G12]
+    note: "the human EIF2AK3 phenotype passes only through a start value calibrated on the anchor (init.B0 x0.2; SPEC 11.3 risk 1)"
+
+targets:
+  # ===================================================================================================================
+  # 9.1 Unit, numerical and control tests (all hard). They live in the pytest files of their build units; the rows
+  # are here so that the scoreboard lists every test of section 9.
+  # ===================================================================================================================
+  - id: N01
+    title: "Registry integrity"
+    layer: numerics
+    spec: "9.1"
+    profile: any
+    model: software
+    tier: hard
+    split: none
+    owner: U0
+    pytest: tests/unit/test_params.py
+    protocol: "registry loads for both profiles; every parameter has unit, bounds, provenance; defaults inside bounds; AST check: no equation module reads an unregistered name"
+    provenance: {tag: ASSUMED, ref: "software contract of SPEC 8.2 / 9.1"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "software units not in the prototype"}
+    checks:
+      - {metric: registry_loads_both_profiles, lo: 1, hi: 1, units: bool}
+      - {metric: params_complete, lo: 1, hi: 1, units: bool, doc: "every parameter has unit, bounds and provenance and its default inside the bounds"}
+      - {metric: n_unregistered_reads, lo: 0, hi: 0, units: count, doc: "parameter names read by modules under src/betacell that are not registered (AST scan)"}
+
+  - id: N02
+    title: "Reference individual is a fixed point"
+    layer: numerics
+    spec: "9.1"
+    profile: both
+    model: days
+    tier: hard
+    split: none
+    owner: U8
+    pytest: tests/numerics/test_engine.py
+    scenario: "REF, M-REF"
+    protocol: "calibrate_reference makes the wild type a fixed point: every state within 1e-4 of reference after 40 y (human, 5-day steps) and 1 y (mouse, 0.5-day steps)"
+    provenance: {tag: ASSUMED, ref: "numerical tolerance of SPEC 9.1"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "max deviation of any state from 1 after 40 y: 5.7e-13 (K = 1 and K = 3); mouse 1 y: 6.5e-12"}
+    checks:
+      - {metric: max_state_deviation, lo: 0, hi: 1.0e-4, units: "1", ref: {human: 5.7e-13, mouse: 6.5e-12}, doc: "largest absolute deviation of any slow state from its reference value over the run"}
+
+  - id: N03
+    title: "Step-size convergence"
+    layer: numerics
+    spec: "9.1"
+    profile: human
+    model: days
+    tier: hard
+    split: none
+    owner: U8
+    pytest: tests/numerics/test_engine.py
+    scenario: DEM
+    protocol: "M7, M11 at 2.5 and 5-day steps differ by < 0.05; on the demand ladder t_dx7 within 0.06 y and t_dx11 within 0.10 y of the fully explicit 0.5-day run (explicit gamma, explicit store); the explicit store update at 5-day steps must fail"
+    provenance: {tag: CALIBRATED, ref: "B.1 item 13", note: "tolerances set from the measured 0.048 / 0.084 y at 5-day steps (RUN-V); they are engineering tolerances"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "5-day vs explicit 0.5-day: t_dx7 0.048 y, t_dx11 0.084 y; 40-year states equal to 4 figures; wild-type margins 2.23 (2.5-day) vs 2.23-2.25 (5-day, 4-6 bisection rounds); explicit store at 5-day steps: t_dx11 off by 2.14 y"}
+    checks:
+      - {metric: dM7_2p5d_vs_5d, lo: 0, lt: 0.05, units: log2, ref_status: pass, doc: "abs(M7 at 2.5-day steps - M7 at 5-day steps), wild type"}
+      - {metric: dM11_2p5d_vs_5d, lo: 0, lt: 0.05, units: log2, ref_status: pass, doc: "abs(M11 at 2.5-day steps - M11 at 5-day steps), wild type"}
+      - {metric: dt_dx7_vs_explicit_y, lo: 0, hi: 0.06, units: y, ref: 0.048, doc: "largest abs difference of t_dx7 over the failing ladder levels, 5-day implicit against 0.5-day fully explicit"}
+      - {metric: dt_dx11_vs_explicit_y, lo: 0, hi: 0.10, units: y, ref: 0.084, doc: "same for t_dx11"}
+      - {metric: dt_dx11_explicit_store_y, gt: 0.10, units: y, ref: 2.14, doc: "same for t_dx11 with num.implicit_store = 0 at 5-day steps: must exceed the tolerance (guards the implicit store step)"}
+
+  - id: N04
+    title: "Explicit-gamma instability is detected"
+    layer: numerics
+    spec: "9.1"
+    profile: human
+    model: days
+    tier: hard
+    split: none
+    owner: U8
+    pytest: tests/numerics/test_engine.py
+    scenario: REF
+    protocol: "with implicit_gamma = False and 5-day steps the fixed-point test N02 fails (guards against silently removing step 3 of the kernel)"
+    provenance: {tag: ASSUMED, ref: "numerical contract of SPEC 4.7 / 9.1"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "explicit gamma, 5-day steps: reference oscillates 3.91-6.28 mM; 2-day steps 4.49-5.54 mM"}
+    checks:
+      - {metric: explicit_gamma_breaks_fixed_point, lo: 1, hi: 1, units: bool, ref: 1, doc: "max state deviation of the reference run with num.implicit_gamma = 0 at 5-day steps exceeds the 1e-4 of N02"}
+
+  - id: N05
+    title: "Hours mode equals the days-mode closed forms"
+    layer: numerics
+    spec: "9.1"
+    profile: both
+    model: hours
+    tier: hard
+    split: none
+    owner: U3
+    pytest: tests/unit/test_slow.py
+    protocol: "hours-mode steady state (slow states frozen) equals days-mode closed forms (S3)-(S5), (S7) to 1e-6"
+    provenance: {tag: ASSUMED, ref: "numerical tolerance of SPEC 9.1"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "max difference 9e-14 at 5.5 / 11 / 25 mM (human profile)"}
+    checks:
+      - {metric: max_abs_diff, lo: 0, hi: 1.0e-6, units: "1", ref: {human: 9.0e-14}, doc: "largest abs difference of U, att, CHOP, R, Bp_inf between the hours-mode steady state and the closed forms at 5.5, 11 and 25 mM"}
+
+  - id: N06
+    title: "Organism solver"
+    layer: numerics
+    spec: "9.1"
+    profile: both
+    model: days
+    tier: hard
+    split: none
+    owner: U4
+    pytest: tests/unit/test_organism.py
+    protocol: "Newton and bisection agree to 1e-8; residual monotone in G; fallbacks < 0.1% of solves on the standard panel; zero secretion gives the renal-limited glucose"
+    provenance: {tag: ASSUMED, ref: "numerical tolerance of SPEC 9.1", note: "renal-limited value (R0 + k_ren G_ren)/(E_G0 + k_ren) = 14.51 mM is DERIVED (SPEC 4.4)"}
+    status: {result: partial, run: RUN-V, source: "B.3", measured: "zero secretion gives 14.511 mM = analytic renal-limited value; fall-backs 0.003% of row-solves; Newton-bisection agreement to 1e-8 n/r"}
+    checks:
+      - {metric: newton_bisection_max_diff_mM, lo: 0, hi: 1.0e-8, units: mM}
+      - {metric: residual_monotone_in_G, lo: 1, hi: 1, units: bool}
+      - {metric: fallback_fraction, lo: 0, lt: 1.0e-3, units: "1", ref: {human: 3.0e-5}, doc: "bisection fall-backs / row-solves on the 33-genotype panel of B.4 (276 of 7.9 million)"}
+      - {metric: zero_secretion_G_fast_mM, lo: 14.50, hi: 14.52, units: mM, ref: {human: 14.511}, doc: "fasting glucose with ISR = 0; window = the DERIVED 14.51 mM +- 0.01"}
+
+  - id: N07
+    title: "Batch independence"
+    layer: numerics
+    spec: "9.1"
+    profile: any
+    model: software
+    tier: hard
+    split: none
+    owner: U8
+    pytest: tests/numerics/test_engine.py
+    protocol: "a row's EvalResult is bitwise identical alone, in a batch of 7 and in a batch of 2000"
+    provenance: {tag: ASSUMED, ref: "reproducibility contract of SPEC 8.5"}
+    status: {result: partial, run: RUN-V, source: "B.3", measured: "bitwise identical alone and inside a batch of 7; batch of 2000 n/r"}
+    checks:
+      - {metric: bitwise_identical_batch_7, lo: 1, hi: 1, units: bool, ref: 1}
+      - {metric: bitwise_identical_batch_2000, lo: 1, hi: 1, units: bool}
+
+  - id: N08
+    title: "Screen determinism and resume"
+    layer: numerics
+    spec: "9.1"
+    profile: any
+    model: software
+    tier: hard
+    split: none
+    owner: U6
+    pytest: tests/unit/test_screen.py
+    protocol: "a 20-genotype screen run twice, with 1 and 4 workers and after an interrupted run, gives identical result hashes"
+    provenance: {tag: ASSUMED, ref: "reproducibility contract of SPEC 8.5"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "software units not in the prototype"}
+    checks:
+      - {metric: result_hashes_identical, lo: 1, hi: 1, units: bool}
+
+  - id: N09
+    title: "Tier R algebra"
+    layer: numerics
+    spec: "9.1"
+    profile: both
+    model: R
+    tier: hard
+    split: none
+    owner: U1
+    pytest: tests/unit/test_reduced.py
+    protocol: "PF, o in [0, 1]; PF and GF non-decreasing in G for the wild type; gbar_KATP -> 0 gives glucose-independent PF; large f_ATP gives PF -> 0; kfus(0.24) = 0.0165 /s, kfus(1.15) = 0.441 /s; kfus equals the numerical steady state of the 4-state chain to 1e-8; eta equals the numerically integrated two-pool steady state"
+    provenance: {tag: ASSUMED, ref: "numerical contract of SPEC 4.1 / 9.1", note: "kfus check values are DERIVED from the SRC-FILE+ rate constants"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "PF, GF monotone; gbar_KATP -> 0: PF 0.9947 at 1, 5 and 20 mM; f_ATP x100: PF 1e-4; kfus = chain steady state (0.016459, 0.440833); eta = two-pool steady state (0.849767, 0.856865)"}
+    checks:
+      - {metric: PF_o_in_unit_interval, lo: 1, hi: 1, units: bool, ref_status: pass}
+      - {metric: PF_GF_nondecreasing, lo: 1, hi: 1, units: bool, ref: 1, doc: "wild type, 0.5 mM grid from 1 to 30 mM"}
+      - {metric: PF_spread_gbar_KATP_0, lo: 0, hi: 1.0e-3, units: "1", ref: {human: 0.0}, doc: "max - min of PF over 1, 5 and 20 mM with fast.gbar_KATP -> 0 (RUN-V: 0.9947 at all three); the 1e-3 tolerance is ASSUMED"}
+      - {metric: PF_f_ATP_x100, lo: 0, hi: 1.0e-3, units: "1", ref: {human: 1.0e-4}, doc: "PF with fast.f_ATP x100 (PF -> 0); the 1e-3 tolerance is ASSUMED"}
+      - {metric: kfus_0p24_per_s, lo: 0.0164, hi: 0.0166, units: "1/s", ref: 0.016459, provenance: {tag: DERIVED, ref: "SPEC 4.1 check value 0.0165 /s, last digit +-1"}}
+      - {metric: kfus_1p15_per_s, lo: 0.440, hi: 0.442, units: "1/s", ref: 0.440833, provenance: {tag: DERIVED, ref: "SPEC 4.1 check value 0.441 /s, last digit +-1"}}
+      - {metric: kfus_chain_max_abs_diff, lo: 0, hi: 1.0e-8, units: "1/s", ref_status: pass, doc: "closed form against the numerical steady state of the 4-state Ca-binding chain"}
+      - {metric: eta_two_pool_max_abs_diff, lo: 0, hi: 1.0e-6, units: "1", ref_status: pass, doc: "closed form (R9) against the numerically integrated two-pool steady state; the 1e-6 tolerance is ASSUMED (the SPEC gives none)"}
+
+  - id: N10
+    title: "Tier F transcription"
+    layer: numerics
+    spec: "9.1"
+    profile: mouse
+    model: F
+    tier: hard
+    split: none
+    owner: U2
+    pytest: tests/unit/test_iom17.py
+    protocol: "K(ATP) open-fraction table (ADP 600/700/800/900/1000 uM with gbar 19700 pS -> 114/127/144/169/261 pS); regression table of SPEC 4.2 with its tolerances; flux identity <J_PDH> = 2 J_GK within 2% at 4.5, 5, 9, 10, 11, 13 mM; adenine conservation exact"
+    provenance: {tag: RUN-P, ref: "open-fraction table of a design prototype; regression table of SPEC 4.2 (RUN-V)", note: "transcription checks, not validation; pS windows are the printed digits +-1 (ASSUMED)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "open-fraction table 113.7 / 127.1 / 144.0 / 169.3 / 261.4 pS; identities within 0.3% at 4.5-5.5 and 9-13 mM, up to 2.3% at 6-8 mM (window effect)"}
+    checks:
+      - {metric: gKATP_ADP600_pS, lo: 113, hi: 115, units: pS, ref: 113.7}
+      - {metric: gKATP_ADP700_pS, lo: 126, hi: 128, units: pS, ref: 127.1}
+      - {metric: gKATP_ADP800_pS, lo: 143, hi: 145, units: pS, ref: 144.0}
+      - {metric: gKATP_ADP900_pS, lo: 168, hi: 170, units: pS, ref: 169.3}
+      - {metric: gKATP_ADP1000_pS, lo: 260, hi: 262, units: pS, ref: 261.4}
+      - {metric: regression_table_within_tolerance, lo: 1, hi: 1, units: bool, ref_status: pass, doc: "every entry of the SPEC 4.2 table within PF +-0.02, mean Ca +-0.003 uM, ER Ca +-10 uM, ATP/ADP +-0.01, period +-15 s"}
+      - {metric: flux_identity_max_rel_err, lo: 0, hi: 0.02, units: "1", ref: 0.003, doc: "max abs(<J_PDH>/(2 J_GK) - 1) at 4.5, 5, 9, 10, 11 and 13 mM (no steady state above 13 mM)"}
+      - {metric: adenine_conserved, lo: 1, hi: 1, units: bool, ref_status: pass, doc: "ATP + ADP + AMP = A_tot by construction"}
+
+  - id: N11
+    title: "ER module and cell-number bookkeeping"
+    layer: numerics
+    spec: "9.1"
+    profile: both
+    model: days
+    tier: hard
+    split: none
+    owner: U3
+    pytest: tests/unit/test_slow.py
+    protocol: "quadratic root of (S3) is the unique positive root; Ubar = 1 at reference; finite as perk -> 0; bookkeeping B(t) = B(0) + births - D_cum closes to 1e-10"
+    provenance: {tag: ASSUMED, ref: "numerical tolerance of SPEC 9.1"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "bookkeeping 2e-15; finite at perk = 0 (U 1.51, 5.25 mM)"}
+    checks:
+      - {metric: root_unique_positive, lo: 1, hi: 1, units: bool, ref_status: pass}
+      - {metric: abs_Ubar_ref_minus_1, lo: 0, hi: 1.0e-9, units: "1", ref_status: pass, doc: "abs(daily mean U - 1) at the reference state; the 1e-9 tolerance is ASSUMED (kap comes from a 60-step bisection)"}
+      - {metric: U_finite_at_perk_0, lo: 1, hi: 1, units: bool, ref: {human: 1}, doc: "RUN-V: U 1.51 with perk = 0"}
+      - {metric: bookkeeping_closure, lo: 0, hi: 1.0e-10, units: "1", ref: {human: 2.0e-15}, doc: "max abs(B(t) - B(0) - births + D_cum)"}
+
+  - id: N12
+    title: "Gene layer"
+    layer: numerics
+    spec: "9.1"
+    profile: any
+    model: software
+    tier: hard
+    split: none
+    owner: U5
+    pytest: tests/unit/test_genes.py
+    protocol: "schema rejects missing provenance, unknown parameters, non-handle targets; composition is order-independent; complex-min rule; clipping and extrapolation flags; compound heterozygotes; sign flips; reference genotype returns the base set unchanged; common random numbers shared across genotypes of a member"
+    provenance: {tag: ASSUMED, ref: "software contract of SPEC 6.2-6.5"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "software units not in the prototype"}
+    checks:
+      - {metric: schema_rejects_invalid, lo: 1, hi: 1, units: bool}
+      - {metric: composition_order_independent, lo: 1, hi: 1, units: bool}
+      - {metric: complex_min_rule, lo: 1, hi: 1, units: bool}
+      - {metric: clip_extrapolation_flags, lo: 1, hi: 1, units: bool}
+      - {metric: compound_heterozygotes, lo: 1, hi: 1, units: bool}
+      - {metric: sign_flips, lo: 1, hi: 1, units: bool}
+      - {metric: reference_genotype_unchanged, lo: 1, hi: 1, units: bool}
+      - {metric: common_random_numbers, lo: 1, hi: 1, units: bool}
+
+  - id: N13
+    title: "Epistasis formulas on the toy kernel"
+    layer: numerics
+    spec: "9.1"
+    profile: any
+    model: software
+    tier: hard
+    split: none
+    owner: U6
+    pytest: tests/unit/test_screen.py
+    protocol: "epistasis formulas on toy_evaluate with planted interactions recover them exactly; purely additive toy gives 0; trigenic formula against hand-computed cases; censoring propagates as inequality"
+    provenance: {tag: ASSUMED, ref: "software contract of SPEC 7.6", note: "'exactly' is entered as 1e-9 (floating-point sums of four to eight margins)"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "software units not in the prototype"}
+    checks:
+      - {metric: planted_eps_max_abs_err, lo: 0, hi: 1.0e-9, units: log2}
+      - {metric: additive_toy_max_abs_eps, lo: 0, hi: 1.0e-9, units: log2}
+      - {metric: trigenic_hand_cases, lo: 1, hi: 1, units: bool}
+      - {metric: censoring_is_inequality, lo: 1, hi: 1, units: bool}
+
+  - id: C01
+    title: "Sham alleles"
+    layer: control
+    spec: "9.1"
+    profile: any
+    model: software
+    tier: hard
+    split: none
+    owner: U6
+    pytest: tests/unit/test_screen.py
+    protocol: "sham alleles give eps_M = 0 exactly"
+    provenance: {tag: ASSUMED, ref: "negative control of SPEC 7.7"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "software units not in the prototype"}
+    checks:
+      - {metric: sham_max_abs_eps_M, lo: 0, hi: 0, units: log2}
+
+  - id: C02
+    title: "Decoy loci"
+    layer: control
+    spec: "9.1"
+    profile: any
+    model: software
+    tier: hard
+    split: none
+    owner: U6
+    pytest: tests/unit/test_screen.py
+    protocol: "decoy loci never appear in any ranked table"
+    provenance: {tag: ASSUMED, ref: "negative control of SPEC 7.7"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "software units not in the prototype"}
+    checks:
+      - {metric: n_decoy_rows_in_ranked_tables, lo: 0, hi: 0, units: count}
+
+  - id: C03
+    title: "Mapping-permutation baseline"
+    layer: control
+    spec: "9.1"
+    profile: any
+    model: software
+    tier: hard
+    split: none
+    owner: U6
+    pytest: tests/unit/test_screen.py
+    protocol: "mapping-permutation baseline is computed and printed with table 2"
+    provenance: {tag: ASSUMED, ref: "negative control of SPEC 7.7"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "software units not in the prototype"}
+    notes: "SPEC section 10 assigns C03 to no build unit: the baseline is computed by screen/controls.py (U6) and printed by the ranking and report units (U10, U11)"
+    checks:
+      - {metric: permutation_baseline_printed, lo: 1, hi: 1, units: bool}
+
+  # ===================================================================================================================
+  # 9.2 Fast layer
+  # ===================================================================================================================
+  - id: F01
+    title: "Silent at basal glucose (Tier F)"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: F
+    tier: hard
+    split: calibration
+    protocol: "30 min at 1-3 mM -> mean V, spikes"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "3 mM: mean V -64.0 mV, range -65.2..-61.6, no spikes"}
+    checks:
+      - {metric: V_mean_3mM_mV, lo: -75, hi: -62, units: mV, ref: -64.0}
+      - {metric: n_spikes_3mM, lo: 0, hi: 0, units: count, ref: 0, doc: "upward crossings of V = num.tierF_V_active in the 30-min window"}
+      - {metric: V_mean_1mM_mV, lo: -75, hi: -62, units: mV}
+      - {metric: n_spikes_1mM, lo: 0, hi: 0, units: count}
+
+  - id: F02
+    title: "Glucose threshold of electrical activity, mouse"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    tier: hard
+    split: calibration
+    calibrates: [fast.J_half, fast.G_thr]
+    protocol: "staircase -> lowest glucose above which PF > 0.05 at every higher tested level (SPEC 4.2 point 4; redefined by B.1 item 12 because Tier F has an isolated window of activity at 4 mM)"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "mouse threshold 5-7 mM SNIPPET (SPEC 4.1)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "R: threshold 6.35 mM (mouse); F: 6 mM (F also has an isolated window of activity at 4 mM, PF 0.08)"}
+    checks:
+      - {metric: threshold_mM, model: R, lo: 5, hi: 8, units: mM, ref: 6.35}
+      - {metric: threshold_mM, model: F, lo: 5, hi: 8, units: mM, ref: 6.0, doc: "staircase of SPEC 4.2: 80 min per level, last 30 min averaged"}
+
+  - id: F03
+    title: "Glucose threshold of electrical activity, human"
+    layer: fast
+    spec: "9.2"
+    profile: human
+    model: R
+    tier: hard
+    split: calibration
+    calibrates: [fast.J_half, fast.G_thr]
+    protocol: "staircase -> lowest glucose above which PF > 0.05 at every higher level; 3-6 mM and at least 1.5 mM below mouse"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "human threshold 3-5 mM SNIPPET (SPEC 4.1)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "human threshold 3.90 mM, 2.45 mM below mouse"}
+    checks:
+      - {metric: threshold_mM, lo: 3, hi: 6, units: mM, ref: 3.90}
+      - {metric: threshold_below_mouse_mM, ge: 1.5, units: mM, ref: 2.45, doc: "mouse Tier R threshold (F02) minus human threshold"}
+
+  - id: F04
+    title: "Active fraction against glucose"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    tier: soft
+    split: calibration
+    calibrates: [fast.w_th, fast.D_sat, fast.w_sat]
+    protocol: "PF at 7, 9, 11, 15 mM: increasing (hard); 0.1-0.4 at 7-8 mM and 0.3-0.7 at 11 mM (soft)"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "p (R); F at the edge. R mouse 7 / 9 / 11 / 15 mM: 0.129 / 0.406 / 0.628 / 0.893 (8 mM: 0.271). F: 0.223 / 0.235 / 0.298 / 0.330"}
+    checks:
+      - {metric: PF_increasing_7_9_11_15, model: R, tier: hard, lo: 1, hi: 1, units: bool, ref: 1}
+      - {metric: PF_7mM, model: R, lo: 0.1, hi: 0.4, units: "1", ref: 0.129}
+      - {metric: PF_8mM, model: R, lo: 0.1, hi: 0.4, units: "1", ref: 0.271}
+      - {metric: PF_11mM, model: R, lo: 0.3, hi: 0.7, units: "1", ref: 0.628}
+      - {metric: PF_increasing_7_9_11_15, model: F, tier: hard, lo: 1, hi: 1, units: bool, ref: 1}
+      - {metric: PF_7mM, model: F, lo: 0.1, hi: 0.4, units: "1", ref: 0.223}
+      - {metric: PF_8mM, model: F, lo: 0.1, hi: 0.4, units: "1", ref: 0.248}
+      - {metric: PF_11mM, model: F, lo: 0.3, hi: 0.7, units: "1", ref: 0.298, doc: "B.3 calls this 'at the edge': 0.298 against the lower bound 0.3 (the Tier F regression tolerance on PF is +-0.02)"}
+
+  - id: F05
+    title: "Continuous activity at 25 mM"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    tier: soft
+    split: calibration
+    was_split: holdout
+    calibrates: [fast.D_sat, fast.g_Kbg]
+    protocol: "25 mM -> continuous activity: PF > 0.95 (R; Tier F: info, expected fail)"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best; used to set D_sat and g_Kbg (B.1 items 1, 2, 14), so no longer independent evidence"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "p (R); f (F). R 0.989 mouse, 0.994 human; F 0.333 (a property of the published model)"}
+    checks:
+      - {metric: PF_25mM, model: R, gt: 0.95, hi: 1, units: "1", ref: 0.989}
+      - {metric: PF_25mM, model: F, tier: info, expected_fail: true, gt: 0.95, hi: 1, units: "1", ref: 0.333}
+
+  - id: F06
+    title: "Burst period at 11 mM (Tier F)"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: F
+    tier: soft
+    split: holdout
+    protocol: "period at 11 mM: 10-60 s (fast) or 2-7 min (slow), switchable by g_KCa"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "p (slow mode): 238 s at 11 mM, 226-248 s from 6 to 16.7 mM; fast mode and the g_KCa switch n/r"}
+    checks:
+      - {metric: period_slow_s, lo: 120, hi: 420, units: s, ref: 238, doc: "burst period at 11 mM with the published parameters (slow, glycolytic mode)"}
+      - {metric: period_fast_s, lo: 10, hi: 60, units: s, doc: "burst period at 11 mM in the fast mode reached by changing fastF.g_KCa"}
+
+  - id: F07
+    title: "Spike threshold and peak (Tier F)"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: F
+    tier: soft
+    split: holdout
+    protocol: "spike threshold -60..-50 mV; spike peak -30..0 mV"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: partial, run: RUN-V, source: "B.3", measured: "spike peak -20.9 mV (window -30..0); threshold n/r"}
+    checks:
+      - {metric: spike_threshold_mV, lo: -60, hi: -50, units: mV}
+      - {metric: spike_peak_mV, lo: -30, hi: 0, units: mV, ref: -20.9}
+
+  - id: F08
+    title: "K(ATP) conductance at zero glucose (Tier R)"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: R
+    tier: soft
+    split: calibration
+    calibrates: [fast.kappa]
+    protocol: "K(ATP) conductance at 0 mM with gbar = 4 nS"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "islets: about 4 nS falling below 0.5 nS SNIPPET (SPEC 2 decision 1)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "3.93 nS at 0 mM (human profile: 3.33 nS)"}
+    checks:
+      - {metric: gKATP_0mM_nS, lo: 2, hi: 6, units: nS, ref: 3.93, doc: "fast.gbar_KATP_nS x o at G = 0"}
+
+  - id: F09
+    title: "K(ATP) conductance at threshold relative to maximal (Tier R)"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: R
+    tier: soft
+    split: calibration
+    calibrates: [fast.kappa]
+    protocol: "K(ATP) at threshold / maximal"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "islets: about 4 nS falling below 0.5 nS SNIPPET (SPEC 2 decision 1)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "ratio 0.113 (human profile: 0.162)"}
+    checks:
+      - {metric: gKATP_threshold_over_max, lo: 0, lt: 0.15, units: "1", ref: 0.113}
+
+  - id: F08F
+    title: "K(ATP) conductance at zero glucose (Tier F)"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: F
+    tier: info
+    split: none
+    protocol: "K(ATP) conductance at 0 mM on Tier F (same window as F08); registered expected failure"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "islets: about 4 nS SNIPPET"}
+    status: {result: fail, run: RUN-P, source: "9.2", measured: "fail by construction of the published model: 0.21 nS (RUN-P); not rerun by the validation prototype (B.3: n/r)"}
+    checks:
+      - {metric: gKATP_0mM_nS, expected_fail: true, lo: 2, hi: 6, units: nS, ref: 0.21}
+
+  - id: F09F
+    title: "K(ATP) conductance at threshold relative to maximal (Tier F)"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: F
+    tier: info
+    split: none
+    protocol: "K(ATP) at threshold / maximal on Tier F (same window as F09); registered expected failure"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "islets: about 4 nS falling below 0.5 nS SNIPPET"}
+    status: {result: fail, run: RUN-P, source: "9.2", measured: "fail by construction of the published model: ratio 0.93 (conductance falls only 7% to threshold, RUN-P); not rerun by the validation prototype (B.3: n/r)"}
+    checks:
+      - {metric: gKATP_threshold_over_max, expected_fail: true, lo: 0, lt: 0.15, units: "1", ref: 0.93}
+
+  - id: F11
+    title: "Mean cytosolic Ca"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    model: R
+    tier: hard
+    split: calibration
+    protocol: "mean Ca at 3 vs 11-15 mM: basal 0.04-0.12 uM; stimulated 1.5-5x basal; < 1 uM"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "human 0.061 -> 0.242 (11 mM), 0.249 uM (16.7 mM): 4.0-4.1x; mouse 0.060 -> 0.179, 0.239 uM"}
+    checks:
+      - {metric: Ca_3mM_uM, lo: 0.04, hi: 0.12, units: uM, ref: {human: 0.061, mouse: 0.060}}
+      - {metric: Ca_fold_11mM, lo: 1.5, hi: 5, units: fold, ref: {human: 3.97, mouse: 2.98}, doc: "c(11 mM) / c(3 mM); ref DERIVED from the printed 0.242 / 0.061 and 0.179 / 0.060"}
+      - {metric: Ca_fold_15mM, lo: 1.5, hi: 5, units: fold, doc: "c(15 mM) / c(3 mM); the prototype printed 16.7 mM instead (4.1x human, 4.0x mouse)"}
+      - {metric: Ca_max_11_to_15mM_uM, lo: 0, lt: 1.0, units: uM, ref_status: pass, doc: "largest mean Ca over 11-15 mM; RUN-V: at most 0.249 uM (human) and 0.239 uM (mouse) up to 16.7 mM"}
+
+  - id: F12
+    title: "ER Ca"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    model: R
+    tier: soft
+    split: calibration
+    calibrates: [fast.K_S, fast.cer_max]
+    protocol: "ER Ca 100-800 uM at 11 mM, higher than at 3 mM"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "target ER Ca 200-500 uM RECALLED (SPEC 4.1)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "human 134 -> 418 uM; mouse 132.5 -> 320 uM (Tier F: 134 -> 423 uM)"}
+    checks:
+      - {metric: CaER_11mM_uM, lo: 100, hi: 800, units: uM, ref: {human: 418, mouse: 320}}
+      - {metric: CaER_11_minus_3mM_uM, gt: 0, units: uM, ref: {human: 284, mouse: 187.5}, doc: "c_er(11 mM) - c_er(3 mM); ref DERIVED from the printed pairs"}
+
+  - id: F13
+    title: "ATP/ADP leads Ca after a glucose step (Tier F)"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    model: F
+    tier: hard
+    split: holdout
+    protocol: "step 3 -> 11 mM: ATP/ADP rises before Ca; the rise persists with Ca channels blocked"
+    provenance: {tag: ASSUMED, ref: "qualitative criterion of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: t_Ca_rise_minus_t_ATP_ADP_rise_s, gt: 0, units: s, doc: "time of half-maximal rise of mean Ca minus that of ATP/ADP after the step"}
+      - {metric: dATP_ADP_Ca_blocked, gt: 0, units: "1", doc: "change of ATP/ADP after the step with fastF.g_Ca = 0"}
+
+  - id: F15
+    title: "Glucose dose-response of secretion, mouse"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: R
+    tier: hard
+    split: calibration
+    calibrates: [fast.r30, fast.r3b, fast.tau_r, fast.v_amp, fast.K_amp, fast.n_amp]
+    protocol: "GF(1..30 mM), Hill fit: EC50 8-14 mM (hard); n 2.5-5 (soft); GF(16.7)/GF(3) >= 8 (hard: sigmoid)"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "mouse EC50 12.16 mM, n 4.85, GF(16.7)/GF(3) 70.8"}
+    checks:
+      - {metric: GF_EC50_mM, lo: 8, hi: 14, units: mM, ref: 12.16}
+      - {metric: GF_hill_n, tier: soft, lo: 2.5, hi: 5, units: "1", ref: 4.85}
+      - {metric: GF_16p7_over_3mM, ge: 8, units: fold, ref: 70.8}
+
+  - id: F16
+    title: "Glucose dose-response of secretion, human"
+    layer: fast
+    spec: "9.2"
+    profile: human
+    model: R
+    tier: soft
+    split: calibration
+    calibrates: [fast.r30, fast.r3b, fast.tau_r, fast.v_amp, fast.K_amp, fast.n_amp]
+    protocol: "GF(1..30 mM), Hill fit: EC50 5-9 mM and >= 2 mM below mouse; n 2-5; maximal rate 0.2-0.6 of mouse"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "p (n at the edge): human EC50 8.48 mM (3.7 mM below mouse), n 4.96, maximal rate 0.33 of mouse"}
+    checks:
+      - {metric: GF_EC50_mM, lo: 5, hi: 9, units: mM, ref: 8.48}
+      - {metric: GF_EC50_below_mouse_mM, ge: 2, units: mM, ref: 3.68, doc: "mouse EC50 (F15) minus human EC50; ref DERIVED 12.16 - 8.48"}
+      - {metric: GF_hill_n, lo: 2, hi: 5, units: "1", ref: 4.96}
+      - {metric: GF_max_over_mouse, lo: 0.2, hi: 0.6, units: "1", ref: 0.33, doc: "fitted maximal GF, human / mouse"}
+
+  - id: F17
+    title: "Biphasic secretion after a glucose step (Tier F, gsis set)"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: F
+    tier: hard
+    split: holdout
+    protocol: "secretion = gsis; step 3 -> 16.7 mM, 40 min: first-phase peak within 1-6 min; nadir by 6-12 min at 30-70% of peak; second phase >= 3x basal"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "n/r; the published parameter set (not gsis) gives a stimulated / basal ratio of about 2.5 (RUN-P)"}
+    checks:
+      - {metric: t_first_peak_min, lo: 1, hi: 6, units: min}
+      - {metric: t_nadir_min, lo: 6, hi: 12, units: min}
+      - {metric: nadir_over_peak, lo: 0.3, hi: 0.7, units: "1"}
+      - {metric: second_phase_over_basal, ge: 3, units: fold}
+
+  - id: F18
+    title: "Sustained secretion at 16.7 mM"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    model: R
+    tier: soft
+    split: calibration
+    calibrates: [fast.isr_scale]
+    protocol: "sustained 16.7 mM -> granule flux 0.5-15 granules/min/cell"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "scale DERIVED from a perifusion digest and 1000 cells per islet (ASSUMED), SPEC 4.1"}
+    status: {result: pass, run: RUN-V, source: "4.1", measured: "by scale: fast.isr_scale sets GF(16.7 mM) to 1 (human) / 3 (mouse) granules/min/cell; reproduced 1.0000 / 3.0000 (RUN-V). Not listed in B.3"}
+    checks:
+      - {metric: GF_16p7mM, lo: 0.5, hi: 15, units: granules/min/cell, ref: {human: 1.0, mouse: 3.0}}
+
+  - id: F20
+    title: "Diazoxide blocks glucose-stimulated secretion"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    tier: hard
+    split: calibration
+    was_split: holdout
+    calibrates: ["drug.diazoxide (fast.f_ATP x10)"]
+    drug: diazoxide
+    protocol: "16.7 mM + diazoxide (R: fast.f_ATP x10; F: fastF.k_tt x10): secretion <= basal + 20%"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best; used to set the clamp size (B.1 items 9, 14), so no longer independent evidence"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "R pass after change 9: 1.005x basal (mouse), 0.97x (human); with x5 the human profile failed (2.7x). F n/r"}
+    checks:
+      - {metric: secretion_over_basal, model: R, lo: 0, hi: 1.2, units: fold, ref: {human: 0.97, mouse: 1.005}, doc: "GF(16.7 mM, drug) / GF(3 mM, no drug)"}
+      - {metric: secretion_over_basal, model: F, lo: 0, hi: 1.2, units: fold, doc: "mean ISR_F over the 40 min after the step with the drug / basal ISR_F at 3 mM"}
+
+  - id: F21
+    title: "Sulfonylurea triggers secretion at basal glucose"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    tier: hard
+    split: calibration
+    was_split: holdout
+    calibrates: ["drug.sulfonylurea (fast.gbar_KATP x0.02)"]
+    drug: sulfonylurea
+    protocol: "3 mM + tolbutamide (gbar_KATP x0.02): PF > 0.3; secretion >= 2x basal and < the 16.7 mM response"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best; used to set the clamp size (B.1 items 9, 14), so no longer independent evidence"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "R pass after change 9: PF 0.34 / 0.55, secretion 3.6x / 5.5x basal, 5% / 6% of the 16.7 mM response (mouse / human). F n/r"}
+    checks:
+      - {metric: PF_3mM_drug, model: R, gt: 0.3, hi: 1, units: "1", ref: {human: 0.55, mouse: 0.34}}
+      - {metric: secretion_over_basal, model: R, ge: 2, units: fold, ref: {human: 5.5, mouse: 3.6}, doc: "GF(3 mM, drug) / GF(3 mM, no drug)"}
+      - {metric: secretion_over_16p7mM, model: R, lo: 0, lt: 1, units: "1", ref: {human: 0.06, mouse: 0.05}, doc: "GF(3 mM, drug) / GF(16.7 mM, no drug)"}
+      - {metric: PF_3mM_drug, model: F, gt: 0.3, hi: 1, units: "1"}
+      - {metric: secretion_over_basal, model: F, ge: 2, units: fold}
+      - {metric: secretion_over_16p7mM, model: F, lo: 0, lt: 1, units: "1"}
+
+  - id: F22
+    title: "KCl depolarisation (Tier F)"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    model: F
+    tier: hard
+    split: holdout
+    drug: kcl
+    protocol: "3 mM + KCl 30 mM (K_o = 30): V -45..-25 mV; Ca up; decaying secretion"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: V_mean_mV, lo: -45, hi: -25, units: mV}
+      - {metric: Ca_over_basal, gt: 1, units: fold, doc: "mean Ca with KCl / mean Ca at 3 mM before"}
+      - {metric: secretion_late_over_peak, lo: 0, lt: 1, units: "1", doc: "ISR_F at the end of the KCl period / its peak (decaying secretion)"}
+
+  - id: F23
+    title: "Amplification under clamped Ca"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    model: R
+    tier: soft
+    split: holdout
+    drug: diazoxide
+    protocol: "diazoxide + PF clamped to 0.7 (high K), 3 vs 16.7 mM: secretion ratio > 1.5"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: secretion_16p7_over_3mM, gt: 1.5, units: fold}
+
+  - id: F24
+    title: "Thapsigargin empties the ER"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    tier: hard
+    split: holdout
+    drug: thapsigargin
+    protocol: "11 mM + thapsigargin (serca 0.02): ER Ca < 20% of control; cytosolic Ca not lower"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best; 'not lower' is entered as >= 0.99 of control (1% tolerance ASSUMED)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "R pass: ER Ca 2.1% of control, cytosolic Ca unchanged (both profiles). F n/r"}
+    checks:
+      - {metric: CaER_over_control, model: R, lo: 0, lt: 0.2, units: "1", ref: {human: 0.021, mouse: 0.021}}
+      - {metric: Ca_over_control, model: R, ge: 0.99, units: "1", ref: {human: 1.0, mouse: 1.0}}
+      - {metric: CaER_over_control, model: F, lo: 0, lt: 0.2, units: "1"}
+      - {metric: Ca_over_control, model: F, ge: 0.99, units: "1"}
+
+  - id: F25
+    title: "Nifedipine blocks secretion"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    tier: hard
+    split: holdout
+    drug: nifedipine
+    protocol: "16.7 mM + nifedipine (g_Ca x0.1): secretion < 25% of control"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "R pass: secretion 5.4% of control (mouse), 5.9% (human). F n/r"}
+    checks:
+      - {metric: secretion_over_control, model: R, lo: 0, lt: 0.25, units: "1", ref: 0.054}
+      - {metric: secretion_over_control, model: F, lo: 0, lt: 0.25, units: "1"}
+
+  - id: F27
+    title: "Incretin amplification"
+    layer: fast
+    spec: "9.2"
+    profile: both
+    model: R
+    tier: soft
+    split: calibration
+    calibrates: [fast.a_inc]
+    drug: glp1
+    protocol: "incretin on (inc = 1) at 3 and 11 mM: secretion 1.3-3x at 11 mM; < 1.2x at 3 mM"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "1.3-3x at 11 mM RECALLED (SPEC 4.1)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "1.66x (mouse), 1.71x (human) at 11 mM; 1.000 / 1.004 at 3 mM"}
+    checks:
+      - {metric: incretin_fold_11mM, lo: 1.3, hi: 3, units: fold, ref: {human: 1.711, mouse: 1.663}}
+      - {metric: incretin_fold_3mM, lo: 0, lt: 1.2, units: fold, ref: {human: 1.004, mouse: 1.000}}
+
+  - id: F28
+    title: "Threshold shift by reduced ATP sensitivity"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: R
+    tier: info
+    split: holdout
+    protocol: "f_ATP x1.7: shift of the activity threshold > 2 mM"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "f_ATP x1.7: threshold 6.35 -> 9.90 mM (mouse), 3.90 -> 6.60 mM (human)"}
+    checks:
+      - {metric: threshold_shift_mM, gt: 2, units: mM, ref: 3.55, doc: "threshold (as in F02) with fast.f_ATP x1.7 minus wild type; ref DERIVED 9.90 - 6.35"}
+
+  - id: AUD
+    title: "Sign-concordance audit, Tier R against Tier F"
+    layer: fast
+    spec: "9.2"
+    profile: mouse
+    model: R-vs-F
+    tier: hard
+    split: none
+    protocol: "sign concordance (SPEC 4.2): signs of d(PF), d(mean c), d(mean secretion) with respect to ln(parameter) at 7 and 11 mM, +-20% central difference, for the eleven parameter pairs of SPEC 4.2: all signs equal"
+    provenance: {tag: ASSUMED, ref: "audit criterion of SPEC 4.2"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "the audit and the Tier F additions it needs were not run by anyone (SPEC B.7 item 1)"}
+    checks:
+      - {metric: n_sign_mismatches, lo: 0, hi: 0, units: count}
+
+  # ===================================================================================================================
+  # 9.3 Slow and organism layers
+  # ===================================================================================================================
+  - id: S01
+    title: "Order of UPR half-times after SERCA block"
+    layer: slow
+    spec: "9.3"
+    profile: both
+    model: hours
+    tier: hard
+    split: calibration
+    scenario: VITRO-TG
+    drug: thapsigargin
+    protocol: "SERCA block 24 h -> order of half-times: eIF2a-P < XBP1s < ATF4 <= CHOP < BiP; hazard last"
+    provenance: {tag: ASSUMED, ref: "qualitative criterion of SPEC 9.3", note: "by construction of the hours-mode time constants (DERIVED from Diedrichs rates SRC-FILE, E / R / P ASSUMED)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "half-times eIF2a-P 0.86 < XBP1s 2.1 < ATF4 3.7 < CHOP 6.2 < BiP 9.5 h < hazard about 14 h (human profile, one cell)"}
+    checks:
+      - {metric: halftime_order_ok, lo: 1, hi: 1, units: bool, ref: {human: 1}, doc: "t50(Ep) < t50(R) < t50(A4) <= t50(CHOP) < t50(b) < t50(hazard), half-times of the 0-24 h change"}
+
+  - id: S02
+    title: "UPR clock after SERCA block"
+    layer: slow
+    spec: "9.3"
+    profile: both
+    model: hours
+    tier: soft
+    split: calibration
+    was_split: holdout
+    calibrates: [slow.tau_U_h]
+    scenario: VITRO-TG
+    drug: thapsigargin
+    protocol: "SERCA block 24 h -> eIF2a-P t50 < 1 h; CHOP t50 3-10 h; hazard >= 3x by 24 h, < 1.5x at 2 h"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best; used to set tau_U_h (B.1 items 6, 14), so no longer independent evidence"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "p after change 6 (tau_U_h 0.2): 0.86 h; 6.2 h; hazard 1.00x at 2 h, 37x at 24 h (with 1 h: 2.9 h, 10.1 h: fail)"}
+    checks:
+      - {metric: t50_eIF2aP_h, lo: 0, lt: 1, units: h, ref: {human: 0.86}}
+      - {metric: t50_CHOP_h, lo: 3, hi: 10, units: h, ref: {human: 6.2}}
+      - {metric: hazard_fold_24h, ge: 3, units: fold, ref: {human: 37}}
+      - {metric: hazard_fold_2h, lo: 0, lt: 1.5, units: fold, ref: {human: 1.00}}
+
+  - id: S03
+    title: "Recovery after a pulse of ER stress"
+    layer: slow
+    spec: "9.3"
+    profile: both
+    model: hours
+    tier: soft
+    split: holdout
+    scenario: VITRO-TG-PULSE
+    drug: thapsigargin
+    protocol: "2 h pulse then washout: markers within 20% of baseline by 24 h"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "all markers within 9% of baseline at 24 h (largest residual Peff at 1.08x)"}
+    checks:
+      - {metric: max_marker_rel_dev_24h, lo: 0, hi: 0.2, units: "1", ref: {human: 0.09}, doc: "largest abs(marker / baseline - 1) over U, Ep, A4, CHOP, R, b, Peff at 24 h"}
+
+  - id: S05
+    title: "Adaptation to doubled demand"
+    layer: slow
+    spec: "9.3"
+    profile: both
+    model: days
+    tier: hard
+    split: calibration
+    calibrates: [slow.beta_B, slow.K_A]
+    scenario: STD
+    protocol: "2x demand after adaptation: chaperone pool up; hazard < 2x; no collapse"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "S = 2 at 40 y (human): Bp 1.04, hazard 1.001x, fasting 5.17 mM, cell number 1.31"}
+    checks:
+      - {metric: Bp_end, gt: 1, units: "1", ref: {human: 1.037}, doc: "number-weighted Bp at the horizon with S_target = 2"}
+      - {metric: hazard_fold_end, lo: 0, lt: 2, units: fold, ref: {human: 1.001}, doc: "hazard / reference hazard at the horizon"}
+      - {metric: no_event, lo: 1, hi: 1, units: bool, ref: {human: 1}, doc: "neither dx7 nor dx11 before the horizon"}
+
+  - id: S06
+    title: "Glucotoxic death in culture"
+    layer: slow
+    spec: "9.3"
+    profile: both
+    model: hours
+    tier: soft
+    split: calibration
+    calibrates: [slow.lambda_vitro, slow.w_Ca, slow.c_tox]
+    scenario: "VITRO-G5, VITRO-G25"
+    protocol: "96 h at 5.5 vs 25-33 mM: dead fraction 0.2-1.5% at baseline; 1.5-4x at high glucose"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: fail, run: RUN-V, source: "B.3", measured: "f at defaults: baseline 0.052% dead per 96 h (window 0.2-1.5%: needs lambda_vitro 4-30); 25 mM / 5.5 mM dead ratio 6.7 (window 1.5-4)"}
+    checks:
+      - {metric: dead_pct_96h_5p5mM, lo: 0.2, hi: 1.5, units: "%", ref: {human: 0.052}}
+      - {metric: dead_ratio_25_over_5p5mM, lo: 1.5, hi: 4, units: fold, ref: {human: 6.7}}
+
+  - id: S07
+    title: "Lipotoxic death in culture"
+    layer: slow
+    spec: "9.3"
+    profile: both
+    model: hours
+    tier: soft
+    split: calibration
+    calibrates: [slow.k_lipo]
+    scenario: VITRO-FFA
+    protocol: "FFA = 1, 48-96 h: apoptosis 2-9x"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: fail, run: RUN-V, source: "B.3", measured: "f at defaults: FFA = 1: hazard 1.5x at 24-48 h, 1.2x at 96 h (window 2-9x)"}
+    checks:
+      - {metric: hazard_fold_48h, lo: 2, hi: 9, units: fold, ref: {human: 1.5}, doc: "hazard with FFA = 1 / hazard of the control culture at 48 h"}
+      - {metric: hazard_fold_96h, lo: 2, hi: 9, units: fold, ref: {human: 1.2}}
+
+  - id: S09
+    title: "BH3-only and BAX dependence of glucotoxic death"
+    layer: slow
+    spec: "9.3"
+    profile: mouse
+    model: hours
+    tier: soft
+    split: holdout
+    scenario: VITRO-G25
+    protocol: "high glucose with bim = 0 or puma = 0 or bax x0.5: apoptosis >= 50% lower"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: n/r, run: RUN-V, source: "9.3", measured: "n/r (not listed in B.3)"}
+    checks:
+      - {metric: apoptosis_reduction_bim_0, ge: 0.5, hi: 1, units: "1", doc: "1 - excess dead fraction with slow.bim = 0 / excess dead fraction of the wild type at high glucose"}
+      - {metric: apoptosis_reduction_puma_0, ge: 0.5, hi: 1, units: "1"}
+      - {metric: apoptosis_reduction_bax_x0p5, ge: 0.5, hi: 1, units: "1"}
+
+  - id: S10
+    title: "Baseline turnover, human"
+    layer: slow
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: hard
+    split: calibration
+    scenario: REF
+    protocol: "no stress, adult: rho, h in 0.5e-4 - 5e-4 /day; mass drift < 1 %/y"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "baseline turnover 1.3e-4 /day is DERIVED from Ha 2016 (SRC-FILE+), a modelling choice of the source model, not a measurement (SPEC 11.1 item 9)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "rho = h = 1.3e-4 /day, drift 0"}
+    checks:
+      - {metric: rho_per_day, lo: 0.5e-4, hi: 5.0e-4, units: 1/day, ref: 1.3e-4}
+      - {metric: h_per_day, lo: 0.5e-4, hi: 5.0e-4, units: 1/day, ref: 1.3e-4}
+      - {metric: abs_mass_drift_pct_per_y, lo: 0, lt: 1, units: "%/y", ref: 0.0}
+
+  - id: S11
+    title: "Baseline turnover, mouse"
+    layer: slow
+    spec: "9.3"
+    profile: mouse
+    model: days
+    tier: soft
+    split: calibration
+    scenario: M-REF
+    protocol: "no stress: rho, h 0.5-3 %/day"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "mouse turnover 1-3 %/day RECALLED (SPEC 4.3.5)"}
+    status: {result: pass, run: DERIVED, source: "9.3", measured: "by profile: slow.rho0 = slow.h0 = 2e-2 /day are the mouse defaults; not run as a separate test and not listed in B.3"}
+    checks:
+      - {metric: rho_pct_per_day, lo: 0.5, hi: 3, units: "%/day", ref: 2.0}
+      - {metric: h_pct_per_day, lo: 0.5, hi: 3, units: "%/day", ref: 2.0}
+
+  - id: S12
+    title: "Cell-number deficit after onset"
+    layer: slow
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    scenario: DEM
+    protocol: "T2D-like run (S_target 5.7-8), 0-15 y after dx7: cell-number deficit vs the S_target = 4 run 20-65%, still falling"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: partial, run: RUN-V, source: "B.3", measured: "S = 5.66: number deficit against the S = 4 run 6% at +1 y, 46% at +3 y, 77% at +5 y, 98% at +10 y after dx7 (window 20-65%, 'still falling': too steep after about 4 y)"}
+    checks:
+      - {metric: deficit_pct_3y, lo: 20, hi: 65, units: "%", ref: 46, doc: "100 (1 - B(S = 5.66) / B(S = 4)) at t_dx7 + 3 y"}
+      - {metric: deficit_pct_5y, lo: 20, hi: 65, units: "%", ref: 77}
+      - {metric: deficit_pct_10y, lo: 20, hi: 65, units: "%", ref: 98}
+      - {metric: deficit_still_rising, lo: 1, hi: 1, units: bool, ref: 1, doc: "deficit at +10 y larger than at +5 y"}
+
+  - id: S13
+    title: "Hazard after onset"
+    layer: slow
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    scenario: DEM
+    protocol: "T2D-like run (as S12): hazard 2-10x baseline after onset"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: partial, run: RUN-V, source: "B.3", measured: "hazard 4.6x at +1 y, 8.7x at +3 y, 11x at +5 y, 13x at +10..15 y (window 2-10x)"}
+    checks:
+      - {metric: hazard_fold_1y, lo: 2, hi: 10, units: fold, ref: 4.6}
+      - {metric: hazard_fold_3y, lo: 2, hi: 10, units: fold, ref: 8.7}
+      - {metric: hazard_fold_5y, lo: 2, hi: 10, units: fold, ref: 11.2}
+      - {metric: hazard_fold_10y, lo: 2, hi: 10, units: fold, ref: 13.0}
+
+  - id: S14
+    title: "Replication after onset"
+    layer: slow
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    scenario: DEM
+    protocol: "T2D-like run (as S12): replication < 2x baseline"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "human replication 'under 2x' ASSUMED (SPEC 4.3.5)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "replication 1.34-1.62x"}
+    checks:
+      - {metric: replication_fold_max, lo: 0, lt: 2, units: fold, ref: 1.62, doc: "largest rho / reference rho from -5 to +15 y around dx7"}
+
+  - id: O01
+    title: "Reference steady state"
+    layer: organism
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: hard
+    split: calibration
+    calibrates: [org.G_fast_ref]
+    scenario: REF
+    protocol: "reference steady state: fasting 4.3-5.6 mM; insulin 3-15 uU/ml; HOMA-IR 0.5-2.5; HOMA-B 60-200%"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "5.00 mM; 6.79 uU/ml; HOMA-IR 1.51; HOMA-B 91%; fed 5.38 mM; HbA1c estimate 4.86%"}
+    checks:
+      - {metric: G_fast_mM, lo: 4.3, hi: 5.6, units: mM, ref: 5.00}
+      - {metric: I_fast_uU_ml, lo: 3, hi: 15, units: uU/ml, ref: 6.79}
+      - {metric: HOMA_IR, lo: 0.5, hi: 2.5, units: "1", ref: 1.51}
+      - {metric: HOMA_B_pct, lo: 60, hi: 200, units: "%", ref: 91}
+
+  - id: O02
+    title: "Compensation on the demand ladder"
+    layer: organism
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: hard
+    split: calibration
+    calibrates: [slow.gam_max, slow.J_w]
+    scenario: DEM
+    protocol: "S_target 1.4-4 at 40 y: fasting < 6.1 mM to S >= 2; d ln I / d ln S 0.7-1.3"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "S 1.41 / 2 / 2.83 / 4: 5.09 / 5.17 / 5.24 / 5.34 mM; insulin 9.4 / 13.1 / 18.2 / 25.1 uU/ml; slope 0.945"}
+    checks:
+      - {metric: G_fast_max_S_le_2_mM, lo: 0, lt: 6.1, units: mM, ref: 5.17, doc: "largest fasting glucose at 40 y over the ladder levels S_target = 1.41 and 2"}
+      - {metric: dlnI_dlnS, lo: 0.7, hi: 1.3, units: "1", ref: 0.945, doc: "log-log slope of fasting insulin at 40 y against S_target over 1 .. 4"}
+
+  - id: O03
+    title: "Finite critical demand"
+    layer: organism
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: hard
+    split: calibration
+    calibrates: [slow.gam_max, slow.J_w]
+    scenario: DEM
+    protocol: "demand ladder: finite critical S for both events (margins inside the search bracket -1 .. 4.5, not censored)"
+    provenance: {tag: ASSUMED, ref: "criterion of SPEC 9.3 / 5.3"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "M7 = M11 = 2.23 (K = 1), 2.17 (K = 3): the wild type compensates up to S = 4.7 and fails above"}
+    checks:
+      - {metric: M7, gt: -1, lt: 4.5, units: log2, ref: 2.23, doc: "wild type, K = 1 (K = 3: 2.17)"}
+      - {metric: M11, gt: -1, lt: 4.5, units: log2, ref: 2.23, doc: "wild type, K = 1 (K = 3: 2.17)"}
+
+  - id: O04
+    title: "Removal of half of the cells"
+    layer: organism
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    scenario: PX50
+    protocol: "remove 50% at S = 1, follow 1 y: fasting +0.2..1.0 mM and < 7.0; regrowth < 10%; across the ensemble 15-55% IFG, < 15% diabetes"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "p (reference): 50% removal: +0.19 mM at 1 month, +0.30 at 1 y, +0.26 at 5 y; number 0.50 -> 0.54 in 5 y; ensemble part n/r"}
+    checks:
+      - {metric: dG_fast_1y_mM, lo: 0.2, hi: 1.0, units: mM, ref: 0.30, doc: "fasting glucose 1 y after removal minus before"}
+      - {metric: G_fast_1y_mM, lo: 0, lt: 7.0, units: mM, ref: 5.30}
+      - {metric: regrowth_1y_pct, lt: 10, units: "%", ref_status: pass, doc: "100 (B one year after removal / B just after removal - 1); RUN-V prints 0.50 -> 0.54 over 5 y, RUN-S 2% at 1 y"}
+      - {metric: ensemble_frac_ifg, lo: 0.15, hi: 0.55, units: "1", doc: "fraction of accepted ensemble members with fasting 5.6-6.9 mM one year after removal"}
+      - {metric: ensemble_frac_diabetes, lo: 0, lt: 0.15, units: "1", doc: "fraction of accepted ensemble members with dx7 within one year of removal"}
+
+  - id: O05
+    title: "Partial pancreatectomy, mouse"
+    layer: organism
+    spec: "9.3"
+    profile: mouse
+    model: days
+    tier: soft
+    split: holdout
+    scenario: "M-PX60, M-PX90"
+    protocol: "remove 60% / 90%: normoglycaemia / hyperglycaemia within 3 weeks"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best; 'hyperglycaemia' is read as the mouse org.G_dx7 = 9.0 mM (ASSUMED)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "60% removal: 6.8 mM at once, 6.2 at week 3, 6.0 at 1 y; 90%: 8.1 mM at once, 9.1 at week 3 (the sustained run above 9 mM starts at 0.9 weeks), 6.9 at week 7, 6.0 at 1 y as cell number regrows to 0.97"}
+    checks:
+      - {metric: G_fast_wk3_px60_mM, lo: 0, lt: 9.0, units: mM, ref: 6.22}
+      - {metric: G_fast_wk3_px90_mM, ge: 9.0, units: mM, ref: 9.08}
+      - {metric: t_dx7_px90_weeks, lo: 0, hi: 3, units: weeks, ref: 0.9, doc: "start of the sustained run above org.G_dx7 after 90% removal"}
+
+  - id: O06
+    title: "Critical removed fraction"
+    layer: organism
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    scenario: REF
+    protocol: "graded removal -> removed fraction giving 7.0 mM fasting at 1 y: 50-80%"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "fasting at 1 y: 5.90 (70% removed), 6.59 (75%), 9.54 (80%), 11.5 mM (85%): 7.0 mM between 75 and 80%"}
+    checks:
+      - {metric: removed_pct_for_7mM_1y, lo: 50, hi: 80, units: "%", ref_status: pass, doc: "removed fraction at which fasting glucose at 1 y crosses 7.0 mM (interpolated between tested levels); RUN-V: between 75 and 80"}
+
+  - id: O07
+    title: "Immune ladder"
+    layer: organism
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: info
+    split: holdout
+    scenario: IMM
+    protocol: "immune ladder: onset time falls with E"
+    provenance: {tag: ASSUMED, ref: "qualitative criterion of SPEC 9.3"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "E 0.2 / 0.4 / 0.8: dx7 at 9.5 / 4.1 / 1.4 y; ladder 2^-4 .. 2^0: dx11 at 39.8 / 18.1 / 8.4 / 3.6 / 1.2 y; no failure at 2^-5 and below"}
+    checks:
+      - {metric: onset_falls_with_E, lo: 1, hi: 1, units: bool, ref: 1, doc: "t_dx7 strictly decreasing over E = 0.2, 0.4, 0.8"}
+      - {metric: t_dx7_E0p2_y, units: y, ref: 9.5}
+      - {metric: t_dx7_E0p4_y, units: y, ref: 4.1}
+      - {metric: t_dx7_E0p8_y, units: y, ref: 1.4}
+
+  - id: O08
+    title: "Course of a failing demand run"
+    layer: organism
+    spec: "9.3"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    scenario: DEM
+    protocol: "S_target 5.66, 10-y ramp: hyperinsulinaemia -> IFG -> diabetes over years; number deficit at onset 0-40%"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.3", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "S = 5.66: insulin 1.9 / 2.5 / 3.2x reference at -5 / -3 / -1 y; 5.55 / 6.19 / 9.25 / 11.7 mM at -3 / -1 / +1 / +3 y; number 1.14 at onset (no deficit)"}
+    checks:
+      - {metric: insulin_fold_m1y, gt: 1, units: fold, ref: 3.2, doc: "fasting insulin one year before dx7 / reference fasting insulin (hyperinsulinaemia)"}
+      - {metric: G_fast_m1y_mM, lo: 5.6, hi: 6.9, units: mM, ref: 6.19, doc: "impaired fasting glucose (org.G_ifg .. below org.G_dx7) one year before dx7"}
+      - {metric: G_fast_p1y_mM, ge: 7.0, units: mM, ref: 9.25}
+      - {metric: number_deficit_onset_pct, lo: 0, hi: 40, units: "%", ref: 0, doc: "100 max(0, 1 - B) at t_dx7, B relative to the reference adult number (RUN-V: B = 1.14, no deficit)"}
+
+  - id: O09
+    title: "Reporting interface"
+    layer: organism
+    spec: "9.3"
+    profile: any
+    model: any
+    tier: hard
+    split: none
+    protocol: "reporting interface: all read-outs of SPEC 4.4 present (fasting and fed glucose, HbA1c estimate, fasting insulin, HOMA-IR, HOMA-B, disposition index, per-class and total B, Id, C, hazard, cumulative deaths)"
+    provenance: {tag: ASSUMED, ref: "software contract of SPEC 4.4"}
+    status: {result: n/r, run: RUN-V, source: "9.3", measured: "no status in SPEC 9.3 or B.3"}
+    checks:
+      - {metric: n_missing_readouts, lo: 0, hi: 0, units: count}
+
+  # ===================================================================================================================
+  # 9.4 Genotype -> phenotype anchors. Genotypes use catalog allele ids (data/genes); "1 y" = fasting glucose after
+  # one simulated year at S = 1 unless stated.
+  # ===================================================================================================================
+  - id: G01
+    title: "GCK heterozygous loss of function"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: hard
+    split: calibration
+    calibrates: ["GCK_lof het (fast.v_GK x0.70)", slow.gam_max]
+    genotype: "GCK:GCK_lof/+"
+    mapping: "fast.v_GK x0.70"
+    scenario: "REF, DEM"
+    protocol: "fasting 5.5-8.3 mM, stable; cell number within 5% of reference at 30 y; class set_point"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "stable fasting 5.4-8.3 mM SNIPPET (SPEC 6.6)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "6.82 mM stable for 40 y, cell number 1.00, M7 0.70 vs M11 3.30"}
+    checks:
+      - {metric: G_fast_1y_mM, lo: 5.5, hi: 8.3, units: mM, ref: 6.82}
+      - {metric: abs_dG_fast_1y_to_40y_mM, lo: 0, hi: 0.2, units: mM, ref_status: pass, doc: "'stable': abs change of fasting glucose between 1 y and 40 y at S = 1; the 0.2 mM tolerance is ASSUMED (RUN-V: 6.82 mM stable for 40 y)"}
+      - {metric: B_30y, lo: 0.95, hi: 1.05, units: "1", ref: 1.00, doc: "cell number relative to the reference run after 30 simulated years"}
+      - {metric: class_is_set_point, lo: 1, hi: 1, units: bool, ref_status: pass, doc: "outcome class of SPEC 5.4; RUN-V printed the margins that define it (M7 0.70 < M11 3.30 - 1), not the class"}
+
+  - id: G02
+    title: "Gck+/- mouse"
+    layer: gene
+    spec: "9.4"
+    profile: mouse
+    model: days
+    tier: soft
+    split: holdout
+    genotype: "GCK:GCK_lof/+"
+    mapping: "fast.v_GK x0.70"
+    scenario: M-REF
+    protocol: "fasting +10-40%; M7 reduced"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "underlying fact SNIPPET at best"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "7.6-7.7 vs 6.0 mM (+27%); mouse margins not computed"}
+    checks:
+      - {metric: G_fast_rel_change_pct, lo: 10, hi: 40, units: "%", ref: 27, doc: "100 (fasting glucose / wild type - 1) at 1 y"}
+      - {metric: dM7, lt: 0, units: log2, doc: "M7 - M7 of the wild type (mouse margins were not computed by any prototype)"}
+
+  - id: G03
+    title: "GCK homozygous loss of function"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: hard
+    split: holdout
+    genotype: "GCK:GCK_lof/GCK_lof"
+    mapping: "fast.v_GK x0.05"
+    scenario: REF
+    protocol: "fasting > 7 mM from t = 0 with cell number and Id within 5% of reference at 1 y"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "PNDM AR, HPO (gene -> disease -> inheritance only)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "13.0 mM from t = 0, number 1.03, Id 1.00"}
+    checks:
+      - {metric: G_fast_1y_mM, gt: 7, units: mM, ref: 13.00}
+      - {metric: t_dx7_y, lo: 0, hi: 0.1, units: y, ref: 0.00, doc: "'from t = 0': dx7 run starts within the event-time tolerance of B.4 (0.1 y)"}
+      - {metric: B_1y, lo: 0.95, hi: 1.05, units: "1", ref: 1.03}
+      - {metric: Id_1y, lo: 0.95, hi: 1.05, units: "1", ref: 1.00}
+
+  - id: G04
+    title: "GCK gain of function"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: hard
+    split: holdout
+    genotype: "GCK:GCK_gof/+"
+    mapping: "fast.K_GK x0.6"
+    scenario: REF
+    protocol: "fasting 2-4 mM, hypo flag"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "hyperinsulinism AD, HPO (inheritance only)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "3.15 mM, insulin 1.7x"}
+    checks:
+      - {metric: G_fast_1y_mM, lo: 2, hi: 4, units: mM, ref: 3.15}
+      - {metric: hypo, lo: 1, hi: 1, units: bool, ref: 1, doc: "fasting glucose below org.G_hypo at 1 y (SPEC 5.2)"}
+
+  - id: G05
+    title: "K(ATP) gain of function, strong and mild"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: hard
+    split: calibration
+    calibrates: [fast.nK]
+    genotype: "KCNJ11:KCNJ11_gof_strong/+ ; KCNJ11:KCNJ11_gof_mild/+"
+    mapping: "fast.f_ATP x3.2 / x1.7"
+    scenario: REF
+    protocol: "strong: fasting > 7 mM from t = 0; mild: graded, below strong"
+    provenance: {tag: ASSUMED, ref: "criterion of SPEC 9.4", note: "ATP IC50 shift SNIPPET (SPEC 6.2)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "strong 10.75 mM from t = 0 (then number -> 0, Id 0.48, dx11 at 2.2 y); mild 5.76 mM, M11 1.95"}
+    checks:
+      - {metric: G_fast_1y_strong_mM, gt: 7, units: mM, ref: 10.75}
+      - {metric: t_dx7_strong_y, lo: 0, hi: 0.1, units: y, ref: 0.00}
+      - {metric: G_fast_1y_mild_minus_wt_mM, gt: 0, units: mM, ref: 0.76, doc: "'graded': mild allele above the wild type; ref DERIVED 5.76 - 5.00"}
+      - {metric: G_fast_1y_strong_minus_mild_mM, gt: 0, units: mM, ref: 4.99, doc: "ref DERIVED 10.75 - 5.76"}
+
+  - id: G06
+    title: "Sulfonylurea transfer of strong K(ATP) gain of function"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    genotype: "KCNJ11:KCNJ11_gof_strong/+"
+    mapping: "fast.f_ATP x3.2 + fast.gbar_KATP x0.02"
+    scenario: REF
+    drug: sulfonylurea
+    protocol: "G05 strong + sulfonylurea: fasting insulin >= 50% of reference; fasting < 7 mM; incretin gain intact"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "about 90% sulfonylurea transfer SNIPPET (SPEC 6.6); 'intact' is read as the F27 window 1.3-3x (ASSUMED)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "4.76 mM, 7.2 uU/ml, incretin fold 1.66 at 8 mM, M11 2.23 (x0.03: 4.83 mM, 7.1 uU/ml)"}
+    checks:
+      - {metric: I_fast_over_ref, ge: 0.5, units: "1", ref: 1.06, doc: "fasting insulin at 1 y / reference fasting insulin; ref DERIVED 7.2 / 6.79"}
+      - {metric: G_fast_1y_mM, lo: 0, lt: 7, units: mM, ref: 4.76}
+      - {metric: incretin_fold_8mM, lo: 1.3, hi: 3, units: fold, ref: 1.66}
+
+  - id: G07
+    title: "Chronic K(ATP) gain of function, then glucose clamp"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: info
+    split: holdout
+    genotype: "KCNJ11:KCNJ11_gof_strong/+"
+    mapping: "fast.f_ATP x3.2, then clamp glucose"
+    scenario: REF
+    protocol: "Id and C fall more than cell number; recover within weeks after glucose is normalised"
+    provenance: {tag: ASSUMED, ref: "qualitative criterion of SPEC 9.4", note: "such cells are reported rescuable SNIPPET (SPEC 11.3 risk 3); 'within weeks' is entered as <= 12 weeks (ASSUMED)"}
+    status: {result: n/r, run: RUN-V, source: "9.4", measured: "untreated strong allele: Id 0.48, then progressive cell loss over years (RUN-S; RUN-V: number -> 0, Id 0.48); recovery n/r; not listed as a test in B.3"}
+    checks:
+      - {metric: Id_and_C_fall_before_number, lo: 1, hi: 1, units: bool, doc: "at 1 y: relative fall of Id and of C both larger than the relative fall of cell number"}
+      - {metric: recovery_time_weeks, lo: 0, hi: 12, units: weeks, doc: "time for Id and C to return within 10% of reference after fasting glucose is clamped to the reference value"}
+
+  - id: G08
+    title: "K(ATP) homozygous loss of function"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: hard-q
+    split: holdout
+    quarantine: [katp_lof_human_severity]
+    genotype: "KCNJ11:KCNJ11_lof/KCNJ11_lof"
+    mapping: "fast.gbar_KATP x0.05"
+    scenario: REF
+    protocol: "PF > 0.3 at 3 mM; fasting < 3.5 mM"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "congenital hyperinsulinism (HHF1 / HHF2), HPO (inheritance only)"}
+    status: {result: fail, run: RUN-V, source: "B.3", measured: "4.69 mM (target < 3.5); PF at 3 mM with gbar_KATP x0.05: n/r. Carrier (x0.5): 4.92 mM, normal"}
+    checks:
+      - {metric: PF_3mM, gt: 0.3, hi: 1, units: "1"}
+      - {metric: G_fast_1y_mM, lo: 0, lt: 3.5, units: mM, ref: 4.69}
+
+  - id: G09
+    title: "Ins2 Akita heterozygote"
+    layer: gene
+    spec: "9.4"
+    profile: mouse
+    model: days
+    tier: hard-q
+    split: calibration
+    quarantine: [er_upr, insulin_gene]
+    calibrates: [slow.k_mut, slow.K_c, slow.K_x, slow.w_C]
+    genotype: "INS:INS_misfold/+"
+    mapping: "slow.m_frac = 0.25, mouse slow.k_mut"
+    scenario: M-REF
+    protocol: "dx7 between day 14 and 42; CHOP >= 2x; cell number < 70% at 12 weeks"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "Akita SNIPPET (SPEC 6.6)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "9 mM crossed at 5.6 weeks (39 days); CHOP 10.6x at week 3; cell number 0.18 at week 11"}
+    checks:
+      - {metric: t_dx7_d, lo: 14, hi: 42, units: d, ref: 39}
+      - {metric: CHOP_fold, ge: 2, units: fold, ref: 10.6, doc: "daily-mean CHOP / CHOP_ref at week 3"}
+      - {metric: B_12wk, lo: 0, lt: 0.70, units: "1", ref: 0.18, doc: "cell number at 12 weeks (RUN-V printed week 11)"}
+
+  - id: G10
+    title: "Akita with Chop deletion"
+    layer: gene
+    spec: "9.4"
+    profile: mouse
+    model: days
+    tier: hard-q
+    split: holdout
+    quarantine: [ins_misfold_x_chop_mouse]
+    genotype: "DDIT3:DDIT3_null/DDIT3_null | INS:INS_misfold/+"
+    mapping: "slow.m_frac = 0.25 + slow.chop = 0"
+    scenario: M-REF
+    protocol: "onset delayed 4-14 weeks relative to G09, not prevented"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "deletion delays Akita diabetes SNIPPET (SPEC 6.6)"}
+    status: {result: fail, run: RUN-V, source: "B.3", measured: "chop 0: no diabetes for 1 y (6.6-6.75 mM): over-rescue; chop x0.5: onset delayed 5.6 -> 15.5 weeks. Human analogue: dx11 0.48 -> 1.30 y at m_frac 0.5"}
+    checks:
+      - {metric: dx7_occurs, lo: 1, hi: 1, units: bool, ref: 0, doc: "'not prevented': dx7 within the 1-year horizon"}
+      - {metric: onset_delay_weeks, lo: 4, hi: 14, units: weeks, ref_status: fail, doc: "t_dx7 minus t_dx7 of G09; no value at the defaults because the onset is prevented"}
+
+  - id: G11
+    title: "Dominant INS misfolding, human"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    labels: [ins_misfold_timing_human]
+    genotype: "INS:INS_misfold/+"
+    mapping: "slow.m_frac = 0.5"
+    scenario: REF
+    protocol: "diabetes within the first simulated year"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "PNDM4, HPO (inheritance only); timing is 'direction only' (SPEC 9.6)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "dx7 at 0.32 y, dx11 at 0.48 y, number -> 0"}
+    checks:
+      - {metric: t_dx7_y, lo: 0, hi: 1.0, units: y, ref: 0.32}
+
+  - id: G12
+    title: "EIF2AK3 homozygous loss of function"
+    layer: gene
+    spec: "9.4"
+    profile: mouse
+    model: days
+    tier: hard-q
+    split: calibration
+    quarantine: [perk_arm]
+    labels: [eif2ak3_start_value]
+    calibrates: [slow.p_rep, slow.i_4, slow.K_att, "EIF2AK3_lof hom (init.B0 x0.2)"]
+    genotype: "EIF2AK3:EIF2AK3_lof/EIF2AK3_lof"
+    mapping: "slow.perk x0.02, init.B0 x0.2"
+    scenario: M-REF
+    protocol: "diabetes within 2-6 weeks although PERK-CHOP is absent"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "Wolcott-Rallison AR, reduced beta cells, HPO (inheritance only)"}
+    status: {result: fail, run: RUN-V, source: "B.3", measured: "fail on timing, right sign: 9.8 weeks with the catalog mapping (window 2-6); 32.6 weeks without the start-value term. Human profile: dx7 at 2.6 y, dx11 at 7.0 y"}
+    checks:
+      - {metric: t_dx7_weeks, lo: 2, hi: 6, units: weeks, ref: 9.8}
+
+  - id: G13
+    title: "WFS1 homozygous loss of function"
+    layer: gene
+    spec: "9.4"
+    model: days
+    tier: soft
+    split: calibration
+    labels: [wfs1_leak]
+    calibrates: ["WFS1_lof hom (fast.leak x5)"]
+    genotype: "WFS1:WFS1_lof/WFS1_lof"
+    mapping: "slow.wfs1 = 0, fast.leak x5, slow.calp x2"
+    scenario: "REF, M-REF"
+    protocol: "human: dx7 at REF within 2-15 y; mouse: no fasting diabetes without a second hit"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "Wolfram AR, HPO (inheritance only); the leak size was calibrated on this anchor (B.1 item 7), so the human row is not independent evidence"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "p after change 7: human dx7 14.5 y (dx11 14.8 y); mouse 6.2 mM at 1 y, number 0.78. With leak x2.5: M11 1.27, no diabetes at S = 1"}
+    checks:
+      - {metric: t_dx7_y, profile: human, lo: 2, hi: 15, units: y, ref: 14.45}
+      - {metric: dx7_occurs, profile: mouse, lo: 0, hi: 0, units: bool, ref: 0, doc: "no dx7 within the 1-year mouse horizon"}
+      - {metric: G_fast_1y_mM, profile: mouse, lo: 0, lt: 9.0, units: mM, ref: 6.24, doc: "below the mouse org.G_dx7"}
+
+  - id: G14
+    title: "HNF1A heterozygote (ensemble)"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: soft
+    split: calibration
+    labels: [hnf1a_course, ins_misfold_timing_human]
+    genotype: "HNF1A:HNF1A_lof/+"
+    mapping: "catalog (SPEC 6.6)"
+    scenario: "REF, STD"
+    drug: sulfonylurea
+    protocol: "normoglycaemic early; onset 10-40 y in most members; sulfonylurea response preserved"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "MODY3: progressive, 63% by 25 y SNIPPET (SPEC 6.6); 'normoglycaemic' is read as below org.G_ifg = 5.6 mM and 'most' as more than half (ASSUMED)"}
+    status: {result: fail, run: RUN-V, source: "B.3", measured: "f (nominal): 6.38 mM from t = 0, stable: a set-point shift, not a delayed progressive course; ensemble n/r"}
+    checks:
+      - {metric: G_fast_1y_mM, lo: 0, lt: 5.6, units: mM, ref: 6.38}
+      - {metric: frac_members_onset_10_40y, gt: 0.5, hi: 1, units: "1", doc: "fraction of accepted ensemble members with t_dx7 between 10 and 40 y"}
+      - {metric: sulfonylurea_response_preserved, lo: 1, hi: 1, units: bool, doc: "with the sulfonylurea clamp fasting insulin rises at least as much (fold) as in the wild type"}
+
+  - id: G16
+    title: "PDX1 heterozygote"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    genotype: "PDX1:PDX1_lof/+"
+    mapping: "catalog (SPEC 6.6)"
+    scenario: DEM
+    protocol: "reduced margins; higher hazard under ER stress"
+    provenance: {tag: ASSUMED, ref: "qualitative criterion of SPEC 9.4", note: "MODY4, HPO; Bim / Puma crosses SNIPPET (SPEC 6.6)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "PDX1 het: M7 / M11 2.05 / 2.05 vs 2.23; 5.46 mM; hazard under ER stress n/r"}
+    checks:
+      - {metric: dM7, lt: 0, units: log2, ref: -0.18}
+      - {metric: dM11, lt: 0, units: log2, ref: -0.18}
+      - {metric: hazard_ratio_ER_stress, gt: 1, units: fold, doc: "hazard of the genotype / hazard of the wild type under the same ER-stress input (slow.S_ext > 0)"}
+
+  - id: G17
+    title: "SLC30A8 loss of function (protective, sign uncertain)"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: info
+    split: none
+    genotype: "SLC30A8:SLC30A8_lof/+"
+    mapping: "fast.q_ins x1.1, sign uncertain"
+    scenario: DEM
+    protocol: "margin increased; mapping confidence `unknown`"
+    provenance: {tag: ASSUMED, ref: "qualitative criterion of SPEC 9.4", note: "65% lower T2D risk in carriers SNIPPET (SPEC 6.6); mechanism unknown"}
+    status: {result: info, run: RUN-V, source: "B.3", measured: "SLC30A8 het: M11 2.36 (+0.13); hom 2.48"}
+    checks:
+      - {metric: dM11, gt: 0, units: log2, ref: 0.13}
+      - {metric: mapping_confidence_unknown, lo: 1, hi: 1, units: bool, doc: "the catalog allele carries mapping_confidence unknown (rows with it never enter headline tables)"}
+
+  - id: G18
+    title: "G6PC2 null"
+    layer: gene
+    spec: "9.4"
+    profile: both
+    model: days
+    tier: hard
+    split: calibration
+    calibrates: [fast.phi_G6PC2]
+    genotype: "G6PC2:G6PC2_lof/G6PC2_lof"
+    mapping: "fast.phi_G6PC2 = 0"
+    scenario: "REF, M-REF"
+    protocol: "fasting glucose -5..-20%; fasting insulin within 15%"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "knockout mice about -15% fasting glucose SNIPPET (SPEC 6.6)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "human 4.54 mM (-9%), insulin +12%; mouse 5.4 mM (-10%)"}
+    checks:
+      - {metric: G_fast_rel_change_pct, lo: -20, hi: -5, units: "%", ref: {human: -9, mouse: -10}, doc: "100 (fasting glucose / wild type - 1) at 1 y"}
+      - {metric: I_fast_rel_change_pct, lo: -15, hi: 15, units: "%", ref: {human: 12}, doc: "100 (fasting insulin / wild type - 1) at 1 y"}
+
+  - id: G19
+    title: "TXNIP null under demand"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    genotype: "TXNIP:TXNIP_null/TXNIP_null"
+    mapping: "slow.txnip = 0"
+    scenario: DEM
+    protocol: "M11 above wild type; cell number higher than control under S >= 4"
+    provenance: {tag: ASSUMED, ref: "qualitative criterion of SPEC 9.4", note: "deletion protects in ob/ob and streptozotocin models SNIPPET (SPEC 6.6)"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "TXNIP null M11 3.17 vs 2.23; cell number against control n/r"}
+    checks:
+      - {metric: dM11, gt: 0, units: log2, ref: 0.94}
+      - {metric: B_ratio_vs_control_S_ge_4, gt: 1, units: "1", doc: "cell number / wild-type cell number at matched time on the lowest ladder level S >= 4 where the wild type fails"}
+
+  - id: G20
+    title: "Chop null under demand"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    genotype: "DDIT3:DDIT3_null/DDIT3_null"
+    mapping: "slow.chop = 0"
+    scenario: DEM
+    protocol: "M11 above wild type; cell number >= 1.3x control at matched time under failing demand"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "underlying fact SNIPPET at best; the SPEC names no profile for this row: entered for the human profile, in which the prototypes ran it"}
+    status: {result: weak, run: RUN-V, source: "B.3", measured: "CHOP null M11 2.39 (+0.16); cell-number ratio n/r"}
+    checks:
+      - {metric: dM11, gt: 0, units: log2, ref: 0.16}
+      - {metric: B_ratio_vs_control_failing_demand, ge: 1.3, units: "1", doc: "cell number / wild-type cell number at matched time on a ladder level where the wild type fails"}
+
+  - id: G21
+    title: "Bim null, Puma null, Bax x0.5 under demand"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    genotype: "BCL2L11:BCL2L11_null/BCL2L11_null ; BBC3:BBC3_null/BBC3_null ; BAX:BAX_null/BAX_null"
+    mapping: "slow.bim = 0 ; slow.puma = 0 ; slow.bax x0.5"
+    scenario: DEM
+    protocol: "M11 above wild type"
+    provenance: {tag: ASSUMED, ref: "qualitative criterion of SPEC 9.4", note: "deletion protects islets SNIPPET (SPEC 6.6); the SPEC names no profile: entered for the human profile"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "BIM null 3.11, BAX x0.5 3.08, PUMA null 2.64 (wild type 2.23)"}
+    checks:
+      - {metric: dM11_bim_0, gt: 0, units: log2, ref: 0.88}
+      - {metric: dM11_puma_0, gt: 0, units: log2, ref: 0.41}
+      - {metric: dM11_bax_x0p5, gt: 0, units: log2, ref: 0.85}
+
+  - id: G22
+    title: "Loss of compensation capacity"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: hard
+    split: holdout
+    mapping: "slow.rep x0.5"
+    scenario: DEM
+    protocol: "one capacity parameter on the same demand: compensation at S = 4 flips to failure"
+    provenance: {tag: ASSUMED, ref: "structural criterion of SPEC 9.4"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "rep x0.5: M11 1.11 (wild type 2.23: compensates at S = 4); number 0.44 at 40 y at S = 1"}
+    checks:
+      - {metric: M11_wt, gt: 2.0, units: log2, ref: 2.23, doc: "wild type compensates at S = 4 (log2 4 = 2)"}
+      - {metric: M11_rep_x0p5, lt: 2.0, units: log2, ref: 1.11, doc: "with slow.rep x0.5 the same demand fails"}
+
+  - id: G30
+    title: "Common risk alleles on the liability scale (ensemble)"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: soft
+    split: calibration
+    calibrates: ["multipliers of every risk_common allele"]
+    mapping: "catalog: every risk_common allele"
+    scenario: DEM
+    protocol: "shift of M11 in units of SD(M11) within 0.01-0.25 and within a factor 2 of the liability shift of its odds ratio (1.10 -> 0.05 SD; 1.41 -> 0.16-0.20 SD)"
+    provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.4", note: "liability shifts are a RUN-P sibling calculation; odds ratios RECALLED or SNIPPET"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "ensemble not run"}
+    checks:
+      - {metric: min_abs_shift_SD, ge: 0.01, units: SD, doc: "smallest abs(M11 shift) / SD(M11_wt over the ensemble) over all risk_common alleles"}
+      - {metric: max_abs_shift_SD, lo: 0, hi: 0.25, units: SD}
+      - {metric: max_fold_from_liability_shift, lo: 1, hi: 2, units: fold, doc: "largest max(r, 1/r), r = shift / liability shift of the allele's odds ratio"}
+
+  - id: G31
+    title: "No common allele fails alone"
+    layer: gene
+    spec: "9.4"
+    profile: human
+    model: days
+    tier: hard
+    split: none
+    mapping: "catalog: every risk_common allele alone"
+    scenario: "REF, STD"
+    protocol: "no dx7 in the reference individual at S <= 2"
+    provenance: {tag: ASSUMED, ref: "scale guard of SPEC 7.7 / 9.4"}
+    status: {result: pass, run: RUN-V, source: "B.3", measured: "p (13 alleles): no common allele fails alone at S <= 2; M11 shifts -0.25 .. +0.03"}
+    checks:
+      - {metric: n_alleles_with_dx7_S_le_2, lo: 0, hi: 0, units: count, ref: 0, doc: "RUN-V covered the 13 common alleles of its catalog, not all of them"}
+
+  # ===================================================================================================================
+  # 9.5 Known interactions (definitions in interactions.yaml). The SPEC table has no split column: none of these
+  # is a calibration target of 9.7, so they are entered as hold-out (the calibrator may not read them).
+  # ===================================================================================================================
+  - id: E01
+    title: "Akita x Chop-/-"
+    layer: interaction
+    spec: "9.5"
+    profile: mouse
+    model: days
+    tier: hard-q
+    split: holdout
+    quarantine: [ins_misfold_x_chop_mouse]
+    interaction: E01
+    scenario: M-REF
+    protocol: "suppression: delay, not cure -> t_dx7 shift 4-14 weeks; eps_M > 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)", note: "the window is an ASSUMED tolerance"}
+    status: {result: fail, run: RUN-V, source: "B.3", measured: "= G10: chop 0 prevents diabetes for 1 y; chop x0.5 delays 5.6 -> 15.5 weeks; mouse margins not computed"}
+    checks:
+      - {metric: t_dx7_shift_weeks, lo: 4, hi: 14, units: weeks, ref_status: fail, doc: "t_dx7 of the pair minus t_dx7 of INS_misfold alone; no value at the defaults because the onset is prevented"}
+      - {metric: eps_M, gt: 0, units: log2, doc: "eps_M on M11 (mouse margins were not computed by any prototype)"}
+
+  - id: E02
+    title: "Chop null x demand"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    interaction: E02
+    scenario: DEM
+    protocol: "suppression -> G x E eps_M > 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "n/r; pre-validation defaults: weak positive (RUN-S)"}
+    checks:
+      - {metric: eps_M_GxE, gt: 0, units: log2, doc: "G x E epistasis of SPEC 7.6 with the environment as locus b"}
+
+  - id: E03
+    title: "TXNIP null x demand"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    interaction: E03
+    scenario: STD
+    protocol: "suppression; larger mass -> eps_F > 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "n/r; pre-validation defaults: direction ok (RUN-S)"}
+    checks:
+      - {metric: eps_F, gt: 0, units: "1", doc: "epistasis on ln functional mass (SPEC 7.6), demand as locus b"}
+
+  - id: E04
+    title: "Bim / Puma null or BCL2 up x ER-stress input"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: hours
+    tier: soft
+    split: holdout
+    interaction: E04
+    protocol: "lower hazard -> hazard ratio (genotype / wild type under the same ER-stress input) below 1"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)", note: "the SPEC names no profile or mode: entered as human, hours mode with slow.S_ext > 0"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: hazard_ratio_bim_0, lo: 0, lt: 1, units: fold}
+      - {metric: hazard_ratio_puma_0, lo: 0, lt: 1, units: fold}
+      - {metric: hazard_ratio_bcl2_up, lo: 0, lt: 1, units: fold}
+
+  - id: E05
+    title: "Pdx1+/- x Bim or Puma null"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    interaction: E05
+    scenario: DEM
+    protocol: "rescue -> eps_M > 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)", note: "mouse crosses; entered for the human profile because mouse margins are not computed"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: eps_M_bim_0, gt: 0, units: log2}
+      - {metric: eps_M_puma_0, gt: 0, units: log2}
+
+  - id: E07
+    title: "Irs2 loss x Pdx1 dosage"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    interaction: E07
+    scenario: DEM
+    protocol: "monotone in Pdx1 dose -> sign of eps along dosage"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)", note: "mouse crosses; entered for the human profile because mouse margins are not computed"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: M11_monotone_in_pdx1_dose, lo: 1, hi: 1, units: bool, doc: "in the IRS2-loss background M11 falls monotonically as the PDX1 effect goes from none through half to the full heterozygous size, and eps_M keeps one sign"}
+
+  - id: E08
+    title: "Irs2-/- x Foxo1+/-"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: info
+    split: holdout
+    interaction: E08
+    scenario: DEM
+    protocol: "rescue -> eps_M > 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)", note: "the FOXO1 mapping has a 0.3 sign-flip prior"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: eps_M, gt: 0, units: log2}
+
+  - id: E09
+    title: "eIF2a S51A het x high-fat diet"
+    layer: interaction
+    spec: "9.5"
+    profile: mouse
+    model: days
+    tier: hard-q
+    split: holdout
+    quarantine: [perk_arm]
+    interaction: E09
+    scenario: M-HFD
+    protocol: "synergy -> eps_M < 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5): mouse knock-in fails on high-fat diet"}
+    status: {result: fail, run: RUN-V, source: "B.3", measured: "fail at one environment: K_att x2 on M-HFD gives 6.41 mM at 1 y against 6.35 mM for the wild type (cell number 2.6 vs 2.7): no failure, no visible synergy; margins not computed (mouse)"}
+    checks:
+      - {metric: eps_M, lt: 0, units: log2, ref_status: fail, doc: "G x E eps_M with M-HFD as locus b; no margin was computed: the recorded failure is the absent synergy at the one environment run"}
+
+  - id: E10
+    title: "K(ATP) gain of function x Gck+/-"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    interaction: E10
+    scenario: "REF, DEM"
+    protocol: "sign epistasis: GCK het protects identity and mass in the GoF background -> sign of the GCK effect on Id, cell number, M11 in the GoF background"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    status: {result: partial, run: RUN-V, source: "B.3", measured: "KCNJ11 mild x GCK het: M11 1.95 -> 2.98 in the GCK background (eps_M -0.03), cell number at 40 y 0.91 -> 0.93, Id 0.99 -> 1.00; fasting glucose higher (5.8 -> 8.0 mM), M7 censored low"}
+    checks:
+      - {metric: dId_40y_by_GCK_in_GoF, gt: 0, units: "1", ref: 0.01, doc: "Id at 40 y at S = 1: pair minus KCNJ11_gof_mild alone"}
+      - {metric: dB_40y_by_GCK_in_GoF, gt: 0, units: "1", ref: 0.02, doc: "cell number at 40 y at S = 1: pair minus KCNJ11_gof_mild alone"}
+      - {metric: dM11_by_GCK_in_GoF, gt: 0, units: log2, ref: 1.03, doc: "M11 of the pair minus M11 of KCNJ11_gof_mild alone"}
+
+  - id: E11
+    title: "Polygenic secretory background x HNF1A / HNF4A"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: soft
+    split: holdout
+    interaction: E11
+    scenario: STD
+    protocol: "earlier onset -> shift of onset vs summed common-allele effect"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: onset_shift_y, lt: 0, units: y, doc: "t_dx7 of the MODY allele on the polygenic background minus t_dx7 of the MODY allele alone (ensemble members where both are finite)"}
+
+  - id: E12
+    title: "GLIS3 risk x misfolding load"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: info
+    split: holdout
+    interaction: E12
+    scenario: DEM
+    protocol: "synergy -> eps_M < 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: eps_M, lt: 0, units: log2}
+
+  - id: E13
+    title: "WFS1 loss x SERCA / leak partners"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: info
+    split: holdout
+    interaction: E13
+    scenario: DEM
+    protocol: "synergy inside the ER-Ca loop -> eps_M < 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: eps_M_serca, lt: 0, units: log2, doc: "WFS1_lof het x ATP2A2_lof het"}
+      - {metric: eps_M_leak, lt: 0, units: log2, doc: "WFS1_lof het x RYR2_leak het: a same-parameter (fast.leak) pair, scored against the dose-response curve (SPEC 6.4)"}
+
+  - id: E14
+    title: "HNF1A + HNF4A double heterozygote"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: info
+    split: holdout
+    interaction: E14
+    scenario: DEM
+    protocol: "worse than either; shared handles -> dose-response pair -> eps_min < 0"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: eps_min, lt: 0, units: log2, doc: "M_ab - min(M_a, M_b) on M11"}
+
+  - id: E15
+    title: "PTPN2 x BACH2 under cytokines"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: info
+    split: holdout
+    interaction: E15
+    scenario: IMM
+    protocol: "synergy on M_imm -> eps on M_imm (negative)"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
+    checks:
+      - {metric: eps_M_imm, lt: 0, units: log2}
+
+  - id: E16
+    title: "Demand lesion x secretory lesion"
+    layer: interaction
+    spec: "9.5"
+    profile: human
+    model: days
+    tier: info
+    split: holdout
+    interaction: E16
+    scenario: "REF, STD"
+    protocol: "env.S_mult x GCK het: synthetic failure at environment -> class"
+    provenance: {tag: ASSUMED, ref: "structural expectation of SPEC 9.5 / 7.6", note: "not a literature fact"}
+    status: {result: n/r, run: RUN-V, source: "B.3", measured: "not scored as a test in B.3. B.4: GCK het at S = 2 has dx7 at 7.07 y (by its set-point) while the wild type at S = 2 and GCK het at S = 1 have no event; pre-validation: dx7 at S = 2 in 7 y (RUN-S)"}
+    checks:
+      - {metric: pair_dx7_at_S2, lo: 1, hi: 1, units: bool, doc: "GCK_lof het with env.S_mult = 2 (or S_target = 2): dx7 before the horizon"}
+      - {metric: n_singles_with_dx7, lo: 0, hi: 0, units: count, doc: "of the two singles (wild type at S = 2; GCK_lof het at S = 1), how many have dx7"}

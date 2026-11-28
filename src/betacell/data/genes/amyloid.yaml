@@ -1,0 +1,46 @@
+# data/genes/amyloid.yaml - Amyloid (needs slow.iapp_on = 1; excluded from default panels)
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: IAPP
+  hgnc_id: null
+  module: amyloid
+  acts_in: beta_cell
+  evidence_grade: B
+  evidence_note: "B/C"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  notes: "needs slow.iapp_on = 1; excluded from default panels (SPEC 4.3.7)"
+  alleles:
+    - id: IAPP_S20G
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: iapp
+      mechanism: "amyloidogenic oligomers (human only)"
+      effects:
+        - param: slow.iapp
+          kind: scale
+          het: {median: 2.0, gsd: 2.0}
+          hom: {median: 4.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}

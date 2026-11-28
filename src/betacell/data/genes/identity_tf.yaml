@@ -1,0 +1,846 @@
+# data/genes/identity_tf.yaml - Transcription factors and identity (developmental roles: only as init.B0 start values)
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: HNF1A
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["MODY3"]
+  inheritance: ["AD"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: MODY3 AD; progressive, 63% by 25 y [S]"}
+  alleles:
+    - id: HNF1A_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "metabolic and transport gene programme; low renal threshold"
+      caveats:
+        - {kind: direction_only, id: hnf1a_course, profiles: [human], tests: [G14], note: "human results for HNF1A are labelled 'direction only' until G14 passes (SPEC 9.6)"}
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.V_glut
+          kind: scale
+          het: {median: 0.7, gsd: 2.0}
+          hom: {median: 0.7, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.v_GK
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 2.0, gsd: 2.0}
+          hom: {median: 2.0, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: org.G_ren
+          kind: scale
+          het: {median: 0.7, gsd: 2.0}
+          hom: {median: 0.7, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "With this mapping the model gives 6.4 mM from the start, not a delayed progressive course (RUN-S; G14 fails in kind). The mapping changes org.G_ren by more than 5%, so dx11 uses the 7.0 mM criterion (SPEC 5.2; flag dx11_rule = renal, B.5)"
+    - id: HNF1A_common
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "common allele: very small metabolic deficit"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.995, gsd: 2.0}
+          hom: {median: 0.99, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: HNF4A
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["MODY1"]
+  inheritance: ["AD"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: MODY1 AD"}
+  alleles:
+    - id: HNF4A_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "as HNF1A; neonatal hyperinsulinism not represented"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.88, gsd: 2.0}
+          hom: {median: 0.88, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.5, gsd: 2.0}
+          hom: {median: 1.5, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: HNF1B
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["MODY5"]
+  inheritance: ["AD"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: MODY5 AD"}
+  alleles:
+    - id: HNF1B_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "hypoplasia plus dysfunction"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.6, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size"}
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PDX1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["MODY4", "pancreas agenesis"]
+  inheritance: ["AD", "AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: MODY4 AD, agenesis AR; Bim/Puma crosses [S]"}
+  alleles:
+    - id: PDX1_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "insulin and glucokinase transcription, survival"
+      effects:
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.8, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.v_GK
+          kind: scale
+          het: {median: 0.9, gsd: 1.5}
+          hom: {median: 0.9, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.bim
+          kind: scale
+          het: {median: 1.3, gsd: 1.5}
+          hom: {median: 1.3, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.puma
+          kind: scale
+          het: {median: 1.3, gsd: 1.5}
+          hom: {median: 1.3, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.5, gsd: 1.5}
+          hom: {median: 1.5, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: init.B0
+          kind: set
+          het: null
+          hom: {median: 0.0, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "biallelic loss: pancreas agenesis"}
+
+- gene: NEUROD1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["MODY6", "PNDM"]
+  inheritance: ["AD", "AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: MODY6 AD, PNDM AR"}
+  alleles:
+    - id: NEUROD1_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "insulin transcription"
+      effects:
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.2, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.3, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: init.B0
+          kind: scale
+          het: null
+          hom: {median: 0.1, gsd: 2.24}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 developmental table gives the range x0.02-0.5 for biallelic loss; median = geometric mid-point 0.1, gsd = sqrt(5) so that the range is +-2 sd (DERIVED from the range)"}
+
+- gene: NKX6-1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: NKX61_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "maintains beta identity"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 2.0, gsd: 1.5}
+          hom: {median: 2.0, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: FOXO1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S] / [R] (opposing effects)"}
+  alleles:
+    - id: FOXO1_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "loss favours dedifferentiation under stress but relieves Pdx1 repression"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.3, gsd: 2.0}
+          hom: {median: 2.0, gsd: 2.0}
+          sign_flip_prob: 0.3
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 1.1, gsd: 2.0}
+          hom: {median: 1.1, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.3
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.rep
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.3
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: GLIS3
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["neonatal diabetes"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: neonatal diabetes AR; [S]"}
+  alleles:
+    - id: GLIS3_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "shared T1D/T2D fragility (BIM splicing, insulin transcription)"
+      effects:
+        - param: slow.bim
+          kind: scale
+          het: {median: 1.07, gsd: 1.5}
+          hom: {median: 1.15, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.15, gsd: 1.5}
+          hom: {median: 1.3, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.975, gsd: 1.5}
+          hom: {median: 0.95, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+    - id: GLIS3_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "biallelic loss: neonatal diabetes with reduced cell number"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: null
+          hom: {median: 0.5, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "het: none (SPEC 6.6 developmental table, biallelic)"}
+        - param: slow.bim
+          kind: scale
+          het: {median: 1.5, gsd: 1.5, stated: false}
+          hom: {median: 1.5, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.6, gsd: 1.5, stated: false}
+          hom: {median: 0.6, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: RFX6
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["Mitchell-Riley", "MODY (low penetrance)"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: Mitchell-Riley AR; low-penetrance MODY [S]"}
+  alleles:
+    - id: RFX6_het
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "incretin and insulin programme"
+      effects:
+        - param: fast.a_inc
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: init.B0
+          kind: scale
+          het: null
+          hom: {median: 0.2, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size"}
+
+- gene: MAFA
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for MAFA (S64F itself not represented)"}
+  alleles:
+    - id: MAFA_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "maturation programme"
+      effects:
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: FOXA2
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: ASSUMED, ref: "listed in SPEC 6.6 without a provenance statement for this gene", note: "HPO for MAFA (S64F itself not represented)"}
+  alleles:
+    - id: FOXA2_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "maturation programme"
+      effects:
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: FOXA1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: ASSUMED, ref: "listed in SPEC 6.6 without a provenance statement for this gene", note: "HPO for MAFA (S64F itself not represented)"}
+  alleles:
+    - id: FOXA1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "maturation programme"
+      effects:
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: NKX2-2
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "A-D for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO where syndromic"}
+  alleles:
+    - id: NKX22_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "identity maintenance"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: NKX22_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "biallelic loss: loss of the endocrine lineage (developmental table of SPEC 6.6)"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: null
+          hom: {median: 0.1, gsd: 2.24}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 developmental table gives the range x0.02-0.5 for biallelic loss; median = geometric mid-point 0.1, gsd = sqrt(5) so that the range is +-2 sd (DERIVED from the range)"}
+      notes: "allele id assigned here: SPEC 6.6 lists NKX2-2 (biallelic) in the developmental table without naming an allele"
+
+- gene: ISL1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "A-D for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO where syndromic"}
+  alleles:
+    - id: ISL1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "identity maintenance"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: INSM1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "A-D for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO where syndromic"}
+  alleles:
+    - id: INSM1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "identity maintenance"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: RFX3
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "A-D for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO where syndromic"}
+  alleles:
+    - id: RFX3_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "identity maintenance"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PAX6
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "A-D for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO where syndromic"}
+  alleles:
+    - id: PAX6_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "identity maintenance"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ONECUT1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "A-D for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO where syndromic"}
+  alleles:
+    - id: ONECUT1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "identity maintenance"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MYT1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "A-D for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO where syndromic"}
+  alleles:
+    - id: MYT1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "identity maintenance"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PCBD1
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "A-D for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO where syndromic"}
+  alleles:
+    - id: PCBD1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "identity maintenance"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.mt
+          kind: scale
+          het: null
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.f_ins
+          kind: scale
+          het: null
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PAX4
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C (refuted as MODY [S]); treated as grade D for panels (SPEC 6.6)"
+  disease: ["MODY9 (refuted)"]
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO lists MODY9; ClinGen refutes [S]"}
+  alleles:
+    - id: PAX4_var
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "disputed"
+      effects:
+        - param: slow.id_frag
+          kind: scale
+          het: {median: 1.1, gsd: 3.0}
+          hom: {median: 1.1, gsd: 3.0, stated: false}
+          sign_flip_prob: 0.3
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: KLF11
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "reported as refuted or doubtful monogenic diabetes gene [S] (ClinGen digest)"}
+  notes: "module assignment is a filing choice; the gene has no effects"
+  excluded: "reported as refuted or doubtful monogenic diabetes gene (SNIPPET, ClinGen digest); kept with evidence_grade D and no effects (SPEC 6.6)"
+  alleles: []
+
+- gene: BLK
+  hgnc_id: null
+  module: identity_tf
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "reported as refuted or doubtful monogenic diabetes gene [S] (ClinGen digest)"}
+  notes: "module assignment is a filing choice; the gene has no effects"
+  excluded: "reported as refuted or doubtful monogenic diabetes gene (SNIPPET, ClinGen digest); kept with evidence_grade D and no effects (SPEC 6.6)"
+  alleles: []

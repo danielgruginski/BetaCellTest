@@ -1,0 +1,629 @@
+# data/genes/out_of_cell.yaml - Out-of-cell genes (may only target env.*)
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: TBC1D4
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "2-h glucose +3.8 mM in homozygotes [S]"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low"
+  alleles:
+    - id: TBC1D4_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "muscle glucose uptake (2-h glucose +3.8 mM in homozygotes [S])"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 1.1, gsd: 2.0}
+          hom: {median: 2.5, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PPARG
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  evidence_note: "B/C for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; 'het or hom as inherited' (SPEC 6.6): the stated value is used for both zygosities"
+  alleles:
+    - id: PPARG_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lipodystrophy / peripheral resistance with lipid spill-over"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: env.FFA_add
+          kind: shift
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: LMNA
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  evidence_note: "B/C for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; 'het or hom as inherited' (SPEC 6.6): the stated value is used for both zygosities"
+  alleles:
+    - id: LMNA_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lipodystrophy / peripheral resistance with lipid spill-over"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: env.FFA_add
+          kind: shift
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PLIN1
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  evidence_note: "B/C for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; 'het or hom as inherited' (SPEC 6.6): the stated value is used for both zygosities"
+  alleles:
+    - id: PLIN1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lipodystrophy / peripheral resistance with lipid spill-over"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: env.FFA_add
+          kind: shift
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: AGPAT2
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  evidence_note: "B/C for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; 'het or hom as inherited' (SPEC 6.6): the stated value is used for both zygosities"
+  alleles:
+    - id: AGPAT2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lipodystrophy / peripheral resistance with lipid spill-over"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: env.FFA_add
+          kind: shift
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: BSCL2
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  evidence_note: "B/C for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; 'het or hom as inherited' (SPEC 6.6): the stated value is used for both zygosities"
+  alleles:
+    - id: BSCL2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lipodystrophy / peripheral resistance with lipid spill-over"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: env.FFA_add
+          kind: shift
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ZMPSTE24
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  evidence_note: "B/C for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; 'het or hom as inherited' (SPEC 6.6): the stated value is used for both zygosities"
+  alleles:
+    - id: ZMPSTE24_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lipodystrophy / peripheral resistance with lipid spill-over"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: env.FFA_add
+          kind: shift
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PPP1R3A
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  evidence_note: "B/C for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; 'het or hom as inherited' (SPEC 6.6): the stated value is used for both zygosities"
+  alleles:
+    - id: PPP1R3A_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lipodystrophy / peripheral resistance with lipid spill-over"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: env.FFA_add
+          kind: shift
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CIDEC
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  evidence_note: "B/C for the row of 8 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; 'het or hom as inherited' (SPEC 6.6): the stated value is used for both zygosities"
+  alleles:
+    - id: CIDEC_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lipodystrophy / peripheral resistance with lipid spill-over"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: env.FFA_add
+          kind: shift
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ALMS1
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low"
+  alleles:
+    - id: ALMS1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ciliopathy with severe insulin resistance"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0, stated: false}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: BBS1
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_insulin_action
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low"
+  alleles:
+    - id: BBS1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ciliopathy with severe insulin resistance"
+      effects:
+        - param: env.S_mult
+          kind: scale
+          het: {median: 3.0, gsd: 2.0, stated: false}
+          hom: {median: 3.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: FOXP3
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: B
+  evidence_note: "A-B for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; allele id assigned here; zygosity of the disease state not given in SPEC 6.6, entered as het"
+  alleles:
+    - id: FOXP3_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "monogenic autoimmunity: immune tolerance; acts in immune cells"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.4, gsd: 2.0}
+          hom: {median: 0.4, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: AIRE
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: B
+  evidence_note: "A-B for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; allele id assigned here; zygosity of the disease state not given in SPEC 6.6, entered as het"
+  alleles:
+    - id: AIRE_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "monogenic autoimmunity: immune tolerance; acts in immune cells"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.4, gsd: 2.0}
+          hom: {median: 0.4, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: LRBA
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: B
+  evidence_note: "A-B for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; allele id assigned here; zygosity of the disease state not given in SPEC 6.6, entered as het"
+  alleles:
+    - id: LRBA_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "monogenic autoimmunity: immune tolerance; acts in immune cells"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.4, gsd: 2.0}
+          hom: {median: 0.4, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CTLA4
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: B
+  evidence_note: "A-B for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; allele id assigned here; zygosity of the disease state not given in SPEC 6.6, entered as het"
+  alleles:
+    - id: CTLA4_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "monogenic autoimmunity: immune tolerance; acts in immune cells"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.4, gsd: 2.0}
+          hom: {median: 0.4, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: STAT3
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: B
+  evidence_note: "A-B for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; allele id assigned here; zygosity of the disease state not given in SPEC 6.6, entered as het"
+  alleles:
+    - id: STAT3_gof
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "monogenic autoimmunity: immune tolerance; acts in immune cells"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.4, gsd: 2.0}
+          hom: {median: 0.4, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: STAT5B
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: B
+  evidence_note: "A-B for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; allele id assigned here; zygosity of the disease state not given in SPEC 6.6, entered as het"
+  alleles:
+    - id: STAT5B_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "monogenic autoimmunity: immune tolerance; acts in immune cells"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.4, gsd: 2.0}
+          hom: {median: 0.4, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ITCH
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: B
+  evidence_note: "A-B for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low; allele id assigned here; zygosity of the disease state not given in SPEC 6.6, entered as het"
+  alleles:
+    - id: ITCH_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "monogenic autoimmunity: immune tolerance; acts in immune cells"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.4, gsd: 2.0}
+          hom: {median: 0.4, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PTPN22
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low"
+  alleles:
+    - id: PTPN22_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "T-cell activation thresholds"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.05, gsd: 2.0, stated: false}
+          hom: {median: 0.05, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: IL2RA
+  hgnc_id: null
+  module: out_of_cell
+  acts_in: organism_immune
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no mapping confidence for out-of-cell genes; entered as low"
+  alleles:
+    - id: IL2RA_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "T-cell activation thresholds"
+      effects:
+        - param: env.E_add
+          kind: shift
+          het: {median: 0.05, gsd: 2.0, stated: false}
+          hom: {median: 0.05, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}

@@ -1,0 +1,397 @@
+# data/genes/developmental.yaml - Developmental genes (may only target init.B0; tagged developmental; never in mechanism claims)
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: PTF1A
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO, AR"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims"
+  alleles:
+    - id: PTF1A_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "agenesis / loss of endocrine lineage"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range =0.02-0.1 for biallelic loss; the geometric mid-point is entered (DERIVED from the range)"}
+        - param: init.B0
+          kind: set
+          het: null
+          hom: {median: 0.045, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range =0.02-0.1 for biallelic loss; the geometric mid-point is entered (DERIVED from the range)"}
+
+- gene: NEUROG3
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO, AR"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims"
+  alleles:
+    - id: NEUROG3_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "agenesis / loss of endocrine lineage"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range =0.02-0.1 for biallelic loss; the geometric mid-point is entered (DERIVED from the range)"}
+        - param: init.B0
+          kind: set
+          het: null
+          hom: {median: 0.045, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range =0.02-0.1 for biallelic loss; the geometric mid-point is entered (DERIVED from the range)"}
+
+- gene: ZNF808
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO, AR"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims"
+  alleles:
+    - id: ZNF808_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "agenesis / loss of endocrine lineage"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range =0.02-0.1 for biallelic loss; the geometric mid-point is entered (DERIVED from the range)"}
+        - param: init.B0
+          kind: set
+          het: null
+          hom: {median: 0.045, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range =0.02-0.1 for biallelic loss; the geometric mid-point is entered (DERIVED from the range)"}
+
+- gene: MNX1
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO, AR"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims"
+  alleles:
+    - id: MNX1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "agenesis / loss of endocrine lineage"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range =0.02-0.1 for biallelic loss; the geometric mid-point is entered (DERIVED from the range)"}
+        - param: init.B0
+          kind: set
+          het: null
+          hom: {median: 0.045, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range =0.02-0.1 for biallelic loss; the geometric mid-point is entered (DERIVED from the range)"}
+
+- gene: GATA6
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: ["de novo AD"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "de novo dominant; unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims"
+  alleles:
+    - id: GATA6_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "dosage-sensitive pancreas formation (de novo dominant)"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size"}
+
+- gene: GATA4
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: ["de novo AD"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "de novo dominant; unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims"
+  alleles:
+    - id: GATA4_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "dosage-sensitive pancreas formation (de novo dominant)"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size"}
+
+- gene: CNOT1
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: ["de novo AD"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "de novo dominant; unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims"
+  alleles:
+    - id: CNOT1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "dosage-sensitive pancreas formation (de novo dominant)"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.3, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size"}
+
+- gene: CEL
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims; allele class and zygosity not given, entered as a het reduction"
+  alleles:
+    - id: CEL_var
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "exocrine or epigenetic contribution to endocrine mass; mechanism not modelled"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range x0.8-0.9; the mid-point is entered (DERIVED from the range)"}
+
+- gene: CFTR
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims; allele class and zygosity not given, entered as a het reduction"
+  alleles:
+    - id: CFTR_var
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "exocrine or epigenetic contribution to endocrine mass; mechanism not modelled"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range x0.8-0.9; the mid-point is entered (DERIVED from the range)"}
+
+- gene: KDM6A
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims; allele class and zygosity not given, entered as a het reduction"
+  alleles:
+    - id: KDM6A_var
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "exocrine or epigenetic contribution to endocrine mass; mechanism not modelled"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range x0.8-0.9; the mid-point is entered (DERIVED from the range)"}
+
+- gene: KMT2D
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims; allele class and zygosity not given, entered as a het reduction"
+  alleles:
+    - id: KMT2D_var
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "exocrine or epigenetic contribution to endocrine mass; mechanism not modelled"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range x0.8-0.9; the mid-point is entered (DERIVED from the range)"}
+
+- gene: MAFB
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims; allele class and zygosity not given, entered as a het reduction"
+  alleles:
+    - id: MAFB_var
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "exocrine or epigenetic contribution to endocrine mass; mechanism not modelled"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range x0.8-0.9; the mid-point is entered (DERIVED from the range)"}
+
+- gene: ARX
+  hgnc_id: null
+  module: developmental
+  acts_in: developmental
+  evidence_grade: null
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "unmarked row; gene-disease statements are HPO unless marked (SPEC 6.6 header)"}
+  notes: "SPEC 6.6 gives no evidence grade or mapping confidence for developmental genes: grade null, confidence entered as low; allele id assigned here; never in mechanism claims; allele class and zygosity not given, entered as a het reduction"
+  alleles:
+    - id: ARX_var
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "exocrine or epigenetic contribution to endocrine mass; mechanism not modelled"
+      effects:
+        - param: init.B0
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size", note: "SPEC 6.6 gives the range x0.8-0.9; the mid-point is entered (DERIVED from the range)"}

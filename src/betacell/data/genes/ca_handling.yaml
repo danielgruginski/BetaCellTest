@@ -1,0 +1,238 @@
+# data/genes/ca_handling.yaml - Ca handling
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: ATP2A2
+  hgnc_id: null
+  module: ca_handling
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: ["Darier disease"]
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: Darier (skin); beta role [R]"}
+  alleles:
+    - id: ATP2A2_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "lower ER Ca impairs folding (ER loop)"
+      effects:
+        - param: fast.serca
+          kind: scale
+          het: {median: 0.6, gsd: 1.5}
+          hom: {median: 0.15, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ATP2A3
+  hgnc_id: null
+  module: ca_handling
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: ATP2A3_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ER Ca uptake"
+      effects:
+        - param: fast.serca
+          kind: scale
+          het: {median: 0.98, gsd: 2.0}
+          hom: {median: 0.96, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: THADA
+  hgnc_id: null
+  module: ca_handling
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: THADA_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ER Ca uptake"
+      effects:
+        - param: fast.serca
+          kind: scale
+          het: {median: 0.98, gsd: 2.0}
+          hom: {median: 0.96, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: RYR2
+  hgnc_id: null
+  module: ca_handling
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "C/D"
+  disease: ["CPVT"]
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: CPVT; beta role [R]"}
+  alleles:
+    - id: RYR2_leak
+      class: GoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "leaky release channel depletes ER Ca"
+      effects:
+        - param: fast.leak
+          kind: scale
+          het: {median: 1.3, gsd: 2.0}
+          hom: {median: 1.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ITPR1
+  hgnc_id: null
+  module: ca_handling
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "D-C for the row of 4 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; HPO for SEC61A1 (no diabetes tag)"}
+  alleles:
+    - id: ITPR1_leak
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ER Ca release / leak"
+      effects:
+        - param: fast.leak
+          kind: scale
+          het: {median: 1.1, gsd: 2.0}
+          hom: {median: 1.1, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ITPR3
+  hgnc_id: null
+  module: ca_handling
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "D-C for the row of 4 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; HPO for SEC61A1 (no diabetes tag)"}
+  alleles:
+    - id: ITPR3_leak
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ER Ca release / leak"
+      effects:
+        - param: fast.leak
+          kind: scale
+          het: {median: 1.1, gsd: 2.0}
+          hom: {median: 1.1, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ORMDL3
+  hgnc_id: null
+  module: ca_handling
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "D-C for the row of 4 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; HPO for SEC61A1 (no diabetes tag)"}
+  alleles:
+    - id: ORMDL3_leak
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ER Ca release / leak"
+      effects:
+        - param: fast.leak
+          kind: scale
+          het: {median: 1.1, gsd: 2.0}
+          hom: {median: 1.1, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SEC61A1
+  hgnc_id: null
+  module: ca_handling
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "D-C for the row of 4 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "[R]; HPO for SEC61A1 (no diabetes tag)"}
+  alleles:
+    - id: SEC61A1_leak
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ER Ca release / leak"
+      effects:
+        - param: fast.leak
+          kind: scale
+          het: {median: 1.1, gsd: 2.0}
+          hom: {median: 1.1, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.f_ins
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}

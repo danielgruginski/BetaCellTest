@@ -1,0 +1,733 @@
+# data/genes/immune_interface.yaml - Immune interface inside the beta cell (expressed only when E > 0)
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: PTPN2
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "T1D loci; knockdown raises cytokine apoptosis [S]"}
+  alleles:
+    - id: PTPN2_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "brakes on cytokine / interferon-induced death"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.15, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: TNFAIP3
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "T1D loci; knockdown raises cytokine apoptosis [S]"}
+  alleles:
+    - id: TNFAIP3_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "brakes on cytokine / interferon-induced death"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.15, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: BACH2
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "T1D loci; knockdown raises cytokine apoptosis [S]"}
+  alleles:
+    - id: BACH2_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "brakes on cytokine / interferon-induced death"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.1, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: IFIH1
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "T1D loci; knockdown raises cytokine apoptosis [S]"}
+  alleles:
+    - id: IFIH1_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "brakes on cytokine / interferon-induced death"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.1, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+    - id: IFIH1_lof
+      class: protective
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "loss of the interferon sensor: protective"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: TYK2
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: TYK2_red
+      class: protective
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "interferon -> MHC class I visibility"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.7, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: HLA-A
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: HLAA_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "antigen presentation by the beta cell"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 1.15, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: HLA-B
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: HLAB_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "antigen presentation by the beta cell"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 1.15, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: HLA-C
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: HLAC_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "antigen presentation by the beta cell"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 1.15, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: CIITA
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: CIITA_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "antigen presentation by the beta cell"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 1.15, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: B2M
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: B2M_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "antigen presentation by the beta cell"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 1.15, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+    - id: B2M_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "loss of antigen presentation by the beta cell"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 0.6, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "zygosity of the stated value not given in SPEC 6.6; entered as het"
+
+- gene: NLRC5
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: NLRC5_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "antigen presentation by the beta cell"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 1.15, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+    - id: NLRC5_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "loss of antigen presentation by the beta cell"
+      effects:
+        - param: slow.vis
+          kind: scale
+          het: {median: 0.6, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "zygosity of the stated value not given in SPEC 6.6; entered as het"
+
+- gene: STAT1
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: STAT1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: JAK1
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: JAK1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: JAK2
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: JAK2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: IFNAR1
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: IFNAR1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: IFNGR1
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: IFNGR1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SOCS1
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: SOCS1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.5, gsd: 2.0}
+          hom: {median: 1.5, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "SOCS1 loss removes a brake: x1.5"
+
+- gene: NFKB1
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: NFKB1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: FAS
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: FAS_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: TNFRSF1A
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: TNFRSF1A_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: IL1R1
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: IL1R1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CXCL10
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: CXCL10_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CTSH
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: CTSH_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.05, gsd: 3.0, stated: false}
+          hom: {median: 1.05, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: GSDMB
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: GSDMB_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.05, gsd: 3.0, stated: false}
+          hom: {median: 1.05, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: ERBB3
+  hgnc_id: null
+  module: immune_interface
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "mapping confidence in SPEC 6.6 for the row: low to unknown"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for immune syndromes; beta role [R]"}
+  alleles:
+    - id: ERBB3_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "cytokine signal transduction"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 1.05, gsd: 3.0, stated: false}
+          hom: {median: 1.05, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}

@@ -1,0 +1,281 @@
+# Known interactions and rescues E01-E16 (SPEC 9.5). Data, not code: loaded by betacell.validation.registry.
+#
+# EPISTEMIC STATUS: the facts are SNIPPET (search digests of the gene research sweep; no full text was opened) unless
+# an entry says otherwise. Most are mouse crosses; the SPEC names a profile only for E01 and E09. The other entries
+# are scored in the human profile (the only one with margins, SPEC B.7 item 9) - that transfer is an assumption.
+# Tier, metric names and pass ranges of each interaction are the rows of the test with the same id in targets.yaml;
+# recorded statuses are there too. None of these is a calibration target (SPEC 9.7): calibration code may not read
+# this file. The id E06 does not exist in the SPEC table.
+#
+# Keys
+#   id, name, profile (human | mouse)
+#   a, b        the two sides. One of:
+#                 {allele: ID, zygosity: het | hom}                      a catalog allele (= screen locus id)
+#                 {any_of: [{allele, zygosity}, ...], label}             alternatives: any one stands for this side
+#                 {all_of: [{allele, zygosity}, ...], label}             a background: all together
+#                 {environment: SCENARIO, label}                         scenario of data/environments.toml
+#                 {param: registry.name, change: text, label}            a parameter change (no catalog allele)
+#   relation    suppression | rescue | synergy | sign_epistasis | lower_hazard | monotone_dose | earlier_onset |
+#               worse_than_either | synthetic_at_environment
+#   expected    the expectation as worded in SPEC 9.5
+#   statistic   what is measured (SPEC 7.6 names), phenotype: M11 | M7 | M_imm | F | Id, B, M11 | hazard | t_dx7
+#   sign        expected sign of the statistic (+1 / -1); absent if the expectation is not a sign
+#   score_metrics   metrics of the targets.yaml rows that score the sign (all must pass)
+#   scenario    environment(s) of the test
+#   mapped      false if a side has no catalog or environment representation (then it is not scored)
+#   same_as     another test that is the same experiment
+#   provenance  {tag, ref, note}
+schema: 1
+description: "SPEC v1.0 section 9.5; scoring = sign accuracy over interactions whose loci are mapped and not quarantined, printed with the mapping-permutation baseline"
+
+interactions:
+  - id: E01
+    name: "Akita x Chop-/-"
+    profile: mouse
+    a: {allele: INS_misfold, zygosity: het}
+    b: {allele: DDIT3_null, zygosity: hom}
+    relation: suppression
+    expected: "suppression: delay, not cure"
+    statistic: "t_dx7 shift; eps_M"
+    phenotype: M11
+    sign: 1
+    score_metrics: [t_dx7_shift_weeks, eps_M]
+    scenario: M-REF
+    same_as: G10
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5; 6.6: Chop deletion delays Akita diabetes)"}
+    notes: "hard-q (er_upr). Fails at the defaults: complete loss of CHOP prevents diabetes (over-rescue); quarantined as ins_misfold_x_chop_mouse"
+
+  - id: E02
+    name: "Chop null x demand"
+    profile: human
+    a: {allele: DDIT3_null, zygosity: hom}
+    b: {environment: DEM, label: "demand (insulin resistance ladder)"}
+    relation: suppression
+    expected: "suppression"
+    statistic: "G x E eps_M"
+    phenotype: M11
+    sign: 1
+    score_metrics: [eps_M_GxE]
+    scenario: DEM
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+
+  - id: E03
+    name: "TXNIP null x demand"
+    profile: human
+    a: {allele: TXNIP_null, zygosity: hom}
+    b: {environment: STD, label: "demand (S_target = 2)"}
+    relation: suppression
+    expected: "suppression; larger mass"
+    statistic: "eps_F"
+    phenotype: F
+    sign: 1
+    score_metrics: [eps_F]
+    scenario: STD
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5; 6.6: Txnip deletion protects in ob/ob and streptozotocin models)"}
+
+  - id: E04
+    name: "Bim / Puma null or BCL2 up x ER-stress input"
+    profile: human
+    a:
+      label: "Bim null, Puma null or BCL2 overexpression"
+      any_of:
+        - {allele: BCL2L11_null, zygosity: hom}
+        - {allele: BBC3_null, zygosity: hom}
+        - {allele: BCL2_oe, zygosity: het}
+    b: {param: slow.S_ext, change: "> 0 (tunicamycin-like chemical ER stress, hours mode)", label: "ER-stress input"}
+    relation: lower_hazard
+    expected: "lower hazard"
+    statistic: "hazard ratio"
+    phenotype: hazard
+    sign: -1
+    score_metrics: [hazard_ratio_bim_0, hazard_ratio_puma_0, hazard_ratio_bcl2_up]
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5; 6.6: Bim deletion protects islets)"}
+    notes: "sign = sign of ln(hazard ratio)"
+
+  - id: E05
+    name: "Pdx1+/- x Bim or Puma null"
+    profile: human
+    a: {allele: PDX1_lof, zygosity: het}
+    b:
+      label: "Bim null or Puma null"
+      any_of:
+        - {allele: BCL2L11_null, zygosity: hom}
+        - {allele: BBC3_null, zygosity: hom}
+    relation: rescue
+    expected: "rescue"
+    statistic: "eps_M"
+    phenotype: M11
+    sign: 1
+    score_metrics: [eps_M_bim_0, eps_M_puma_0]
+    scenario: DEM
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5; 6.6: Bim / Puma crosses of Pdx1)"}
+
+  - id: E07
+    name: "Irs2 loss x Pdx1 dosage"
+    profile: human
+    a: {allele: IRS2_red, zygosity: hom}
+    b: {allele: PDX1_lof, zygosity: het, label: "Pdx1 dosage (graded up to the heterozygous effect)"}
+    relation: monotone_dose
+    expected: "monotone in Pdx1 dose"
+    statistic: "sign of eps along dosage"
+    phenotype: M11
+    scenario: DEM
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    notes: "the catalog's homozygous PDX1 allele is developmental agenesis (init.B0 = 0), so the dose series runs from the wild type to the heterozygous effect"
+
+  - id: E08
+    name: "Irs2-/- x Foxo1+/-"
+    profile: human
+    a: {allele: IRS2_red, zygosity: hom}
+    b: {allele: FOXO1_red, zygosity: het}
+    relation: rescue
+    expected: "rescue"
+    statistic: "eps_M"
+    phenotype: M11
+    sign: 1
+    score_metrics: [eps_M]
+    scenario: DEM
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    notes: "info tier: the FOXO1 mapping carries a 0.3 sign-flip prior (opposing effects)"
+
+  - id: E09
+    name: "eIF2a S51A het x high-fat diet"
+    profile: mouse
+    a: {allele: EIF2S1_S51A, zygosity: het}
+    b: {environment: M-HFD, label: "high-fat diet (S_target = 3 over 0.1 y with FFA = 0.5)"}
+    relation: synergy
+    expected: "synergy"
+    statistic: "eps_M"
+    phenotype: M11
+    sign: -1
+    score_metrics: [eps_M]
+    scenario: M-HFD
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5; 6.6: the eIF2a S51A knock-in mouse fails on a high-fat diet)"}
+    notes: "hard-q (er_upr: PERK arm). Fails at the defaults (no visible synergy on M-HFD); quarantined as perk_arm"
+
+  - id: E10
+    name: "K(ATP) gain of function x Gck+/-"
+    profile: human
+    a:
+      label: "K(ATP) gain of function (mild)"
+      any_of:
+        - {allele: KCNJ11_gof_mild, zygosity: het}
+        - {allele: ABCC8_gof, zygosity: het}
+    b: {allele: GCK_lof, zygosity: het}
+    relation: sign_epistasis
+    expected: "sign epistasis: GCK het protects identity and mass in the GoF background"
+    statistic: "sign of the GCK effect on Id, cell number, M11 in the GoF background"
+    phenotype: "Id, B, M11"
+    sign: 1
+    score_metrics: [dId_40y_by_GCK_in_GoF, dB_40y_by_GCK_in_GoF, dM11_by_GCK_in_GoF]
+    scenario: "REF, DEM"
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    notes: "RUN-V scored KCNJ11_gof_mild (f_ATP x1.7); RUN-S used f_ATP x2.2 (the ABCC8_gof heterozygous size). Fasting glucose of the pair is higher, not lower"
+
+  - id: E11
+    name: "Polygenic secretory background x HNF1A / HNF4A"
+    profile: human
+    a:
+      label: "polygenic secretory background"
+      all_of:
+        - {allele: TCF7L2_risk, zygosity: hom}
+        - {allele: KCNJ11_E23K, zygosity: hom}
+        - {allele: PAM_risk, zygosity: hom}
+        - {allele: RREB1_risk, zygosity: hom}
+        - {allele: STARD10_risk, zygosity: hom}
+        - {allele: ZMIZ1_risk, zygosity: hom}
+        - {allele: GLP1R_risk, zygosity: hom}
+        - {allele: GIPR_risk, zygosity: hom}
+        - {allele: ADCY5_risk, zygosity: hom}
+        - {allele: MTNR1B_risk, zygosity: hom}
+        - {allele: ADRA2A_risk, zygosity: hom}
+        - {allele: TFB1M_risk, zygosity: hom}
+    b:
+      label: "HNF1A or HNF4A heterozygous loss"
+      any_of:
+        - {allele: HNF1A_lof, zygosity: het}
+        - {allele: HNF4A_lof, zygosity: het}
+    relation: earlier_onset
+    expected: "earlier onset"
+    statistic: "shift of onset vs summed common-allele effect"
+    phenotype: t_dx7
+    sign: -1
+    score_metrics: [onset_shift_y]
+    scenario: STD
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)", note: "the SPEC does not list the background: the twelve core-panel risk_common alleles acting on fast-layer (secretory) handles were chosen here (ASSUMED)"}
+
+  - id: E12
+    name: "GLIS3 risk x misfolding load"
+    profile: human
+    a: {allele: GLIS3_risk, zygosity: hom}
+    b: {param: slow.f_mis, change: "x2 (misfolding propensity of wild-type proinsulin)", label: "misfolding load"}
+    relation: synergy
+    expected: "synergy"
+    statistic: "eps_M"
+    phenotype: M11
+    sign: -1
+    score_metrics: [eps_M]
+    scenario: DEM
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5; 6.6: GLIS3 shared T1D / T2D fragility)", note: "the size of the misfolding load (x2) is ASSUMED"}
+
+  - id: E13
+    name: "WFS1 loss x SERCA / leak partners"
+    profile: human
+    a: {allele: WFS1_lof, zygosity: het}
+    b:
+      label: "SERCA or ER-leak partner"
+      any_of:
+        - {allele: ATP2A2_lof, zygosity: het}
+        - {allele: RYR2_leak, zygosity: het}
+    relation: synergy
+    expected: "synergy inside the ER-Ca loop"
+    statistic: "eps_M"
+    phenotype: M11
+    sign: -1
+    score_metrics: [eps_M_serca]
+    scenario: DEM
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    notes: "WFS1_lof and RYR2_leak both act on fast.leak: that pair is a dose-response pair (SPEC 6.4), so only the SERCA partner scores the sign"
+
+  - id: E14
+    name: "HNF1A + HNF4A double heterozygote"
+    profile: human
+    a: {allele: HNF1A_lof, zygosity: het}
+    b: {allele: HNF4A_lof, zygosity: het}
+    relation: worse_than_either
+    expected: "worse than either; shared handles -> dose-response pair"
+    statistic: "eps_min"
+    phenotype: M11
+    sign: -1
+    score_metrics: [eps_min]
+    scenario: DEM
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5)"}
+    notes: "the two alleles share fast.mt, slow.f_ins and slow.id_frag (dose-response pair, SPEC 6.4). HNF1A is 'direction only' (label hnf1a_course)"
+
+  - id: E15
+    name: "PTPN2 x BACH2 under cytokines"
+    profile: human
+    a: {allele: PTPN2_risk, zygosity: hom}
+    b: {allele: BACH2_risk, zygosity: hom}
+    relation: synergy
+    expected: "synergy on M_imm"
+    statistic: "eps on M_imm"
+    phenotype: M_imm
+    sign: -1
+    score_metrics: [eps_M_imm]
+    scenario: IMM
+    provenance: {tag: SNIPPET, ref: "gene research sweep digest (SPEC 9.5; 6.6: knockdown raises cytokine apoptosis)"}
+    notes: "both alleles act on slow.cyt_sens only: a dose-response pair in this model (SPEC 6.4)"
+
+  - id: E16
+    name: "Demand lesion x secretory lesion"
+    profile: human
+    a: {param: env.S_mult, change: "x2 (out-of-cell insulin resistance)", label: "demand lesion"}
+    b: {allele: GCK_lof, zygosity: het}
+    relation: synthetic_at_environment
+    expected: "synthetic failure at environment"
+    statistic: "class"
+    phenotype: t_dx7
+    scenario: "REF, STD"
+    provenance: {tag: ASSUMED, ref: "structural expectation of SPEC 7.6 (synthetic failure at environment is not mechanistic epistasis)", note: "not a literature fact"}
+    notes: "GCK het: dx7 at S = 2 in about 7 y while both singles are non-diabetic (RUN-S; RUN-V B.4: 7.07 y)"

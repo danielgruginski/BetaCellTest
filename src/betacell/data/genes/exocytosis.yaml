@@ -1,0 +1,1138 @@
+# data/genes/exocytosis.yaml - Exocytosis, granule content, processing
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: STX1A
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "reduced in T2D islets [S]"}
+  alleles:
+    - id: STX1A_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "SNARE fusion machinery"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.5, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SNAP25
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO (neurological)"}
+  alleles:
+    - id: SNAP25_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "SNARE"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.8, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: VAMP2
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO (neurological)"}
+  alleles:
+    - id: VAMP2_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "SNARE"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.8, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: UNC13B
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "C-D for the row UNC13B, UNC13A, STXBP1, RIMS2; the first-listed (screen) gene takes C"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: UNC13B_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "granule priming"
+      effects:
+        - param: fast.prime
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.4, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: UNC13A
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C-D for the row UNC13B, UNC13A, STXBP1, RIMS2; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: UNC13A_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "granule priming"
+      effects:
+        - param: fast.prime
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.4, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: STXBP1
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C-D for the row UNC13B, UNC13A, STXBP1, RIMS2; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: STXBP1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "granule priming"
+      effects:
+        - param: fast.prime
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.4, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: RIMS2
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C-D for the row UNC13B, UNC13A, STXBP1, RIMS2; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: RIMS2_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "granule priming"
+      effects:
+        - param: fast.prime
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.4, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SYT7
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: SYT7_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "Ca sensor of fusion. Phenotypically near-silent in Tier R (RUN-S)"
+      effects:
+        - param: fast.ca_sens
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SYT9
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: SYT9_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "Ca sensor of fusion. Phenotypically near-silent in Tier R (RUN-S)"
+      effects:
+        - param: fast.ca_sens
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "SPEC 6.6 names only SYT7_lof for the row SYT7, SYT9; the row effect is applied"
+
+- gene: RAB3A
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: RAB3A_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule trafficking / supply"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: RAB27A
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: RAB27A_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule trafficking / supply"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SYTL4
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: SYTL4_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule trafficking / supply"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: RPH3AL
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: RPH3AL_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule trafficking / supply"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: KIF5B
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: KIF5B_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule trafficking / supply"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MYO5A
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: MYO5A_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule trafficking / supply"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SOX4
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: SOX4_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule trafficking / supply"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PCSK1
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: ["PC1/3 deficiency"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: PC1/3 deficiency AR"}
+  alleles:
+    - id: PCSK1_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "proinsulin conversion"
+      effects:
+        - param: fast.proc
+          kind: scale
+          het: {median: 0.9, gsd: 1.5}
+          hom: {median: 0.3, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PCSK2
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: ASSUMED, ref: "listed in SPEC 6.6 without a provenance statement for this gene", note: "HPO for CPE"}
+  alleles:
+    - id: PCSK2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "processing and sorting"
+      effects:
+        - param: fast.proc
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.7, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CPE
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for CPE"}
+  alleles:
+    - id: CPE_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "processing and sorting"
+      effects:
+        - param: fast.proc
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.5, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.export
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PAM
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "coding risk alleles [S]"}
+  alleles:
+    - id: PAM_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "lower insulin content (-17.6% on knockdown [S])"
+      effects:
+        - param: fast.q_ins
+          kind: scale
+          het: {median: 0.91, gsd: 1.5}
+          hom: {median: 0.82, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: SNIPPET, ref: "insulin content -17.6% on knockdown (search digest, SPEC 6.6)"}
+
+- gene: RREB1
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: RREB1_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "insulin content / granule biogenesis"
+      effects:
+        - param: fast.q_ins
+          kind: scale
+          het: {median: 0.95, gsd: 1.5}
+          hom: {median: 0.9, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: STARD10
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: STARD10_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "insulin content / granule biogenesis"
+      effects:
+        - param: fast.q_ins
+          kind: scale
+          het: {median: 0.975, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+        - param: fast.proc
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.97, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: CHGA
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: CHGA_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule matrix"
+      effects:
+        - param: fast.q_ins
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CHGB
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: CHGB_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule matrix"
+      effects:
+        - param: fast.q_ins
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SCG2
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: SCG2_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "granule matrix"
+      effects:
+        - param: fast.q_ins
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SLC30A8
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "65% lower T2D risk in carriers [S]"}
+  alleles:
+    - id: SLC30A8_lof
+      class: protective
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      odds_ratio: {value: 0.35, tag: SNIPPET, ref: "65% lower T2D risk in carriers (risk ratio from the search digest)"}
+      mechanism: "granule zinc; truncating variants protective, mechanism unknown"
+      effects:
+        - param: fast.q_ins
+          kind: scale
+          het: {median: 1.1, gsd: 3.0}
+          hom: {median: 1.2, gsd: 3.0}
+          sign_flip_prob: 0.4
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: SLC30A8_R325W
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "granule zinc; common coding variant, mechanism unknown"
+      effects:
+        - param: fast.q_ins
+          kind: scale
+          het: {median: 0.995, gsd: 3.0}
+          hom: {median: 0.99, gsd: 3.0}
+          sign_flip_prob: 0.4
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: TCF7L2
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: B
+  evidence_note: "B/C"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "odds ratio about 1.41 per allele [S]"}
+  alleles:
+    - id: TCF7L2_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      odds_ratio: {value: 1.41, tag: SNIPPET, ref: "odds ratio about 1.41 per allele (search digest)"}
+      mechanism: "incretin response, processing, secretion"
+      effects:
+        - param: fast.a_inc
+          kind: scale
+          het: {median: 0.92, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+        - param: fast.proc
+          kind: scale
+          het: {median: 0.975, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.985, gsd: 2.0}
+          hom: {median: 0.97, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: ZMIZ1
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: ZMIZ1_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "exocytosis"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.975, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: RBMS1
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: RBMS1_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: CAMK1D
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: CAMK1D_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: C2CD4A
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: C2CD4A_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: C2CD4B
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: C2CD4B_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: ARAP1
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: ARAP1_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: DGKB
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: DGKB_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: PROX1
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: PROX1_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: FADS1
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: FADS1_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: CRY2
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: CRY2_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: MADD
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: MADD_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: ANKH
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: ANKH_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: HHEX
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: HHEX_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: IGF2BP2
+  hgnc_id: null
+  module: exocytosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R] / [S]; extended panel only"}
+  alleles:
+    - id: IGF2BP2_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "generic secretion modifier; target parameter not known"
+      effects:
+        - param: fast.exo
+          kind: scale
+          het: {median: 0.99, gsd: 3.0}
+          hom: {median: 0.98, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}

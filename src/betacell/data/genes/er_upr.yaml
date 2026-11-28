@@ -1,0 +1,581 @@
+# data/genes/er_upr.yaml - ER folding and UPR (the PERK arm - EIF2AK3, EIF2S1, EIF2B1, PPP1R15B - is quarantined until G12 passes)
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: EIF2AK3
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["Wolcott-Rallison"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: Wolcott-Rallison AR, reduced beta cells"}
+  caveats:
+    - {kind: quarantined, id: perk_arm, tests: [G12, E09], note: "PERK arm quarantined until G12 passes (SPEC 9.6): mouse timing G12 and the high-fat interaction E09 fail; no result on this gene should be read as mechanistic (B.7 item 2)"}
+  alleles:
+    - id: EIF2AK3_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "no attenuation, no ATF4 arm, replication defect; biallelic loss also prevents the neonatal expansion of cell number, which the model does not simulate and therefore takes as a start value"
+      caveats:
+        - {kind: calibrated_severity, id: eif2ak3_start_value, tests: [G12], note: "the human phenotype comes from the calibrated start value init.B0 x0.2 (SPEC 11.3 risk 1)"}
+      effects:
+        - param: slow.perk
+          kind: scale
+          het: {median: 0.81, gsd: 2.0}
+          hom: {median: 0.02, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "het: haplosufficient dosage rule 0.5^0.3 = 0.81 (SPEC 6.3); hom: assumed near-complete loss"}
+        - param: init.B0
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.2, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G12]
+          provenance: {tag: CALIBRATED, ref: "G12 human analogue", note: "developmental component, ASSUMED size: biallelic loss prevents the neonatal expansion of cell number, which the model does not simulate and takes as a start value"}
+      notes: "Caveat (RUN-V): without the init.B0 term the model gives only a slow replicative decline (number 0.83 / 0.70 / 0.49 / 0.27 at 5 / 10 / 20 / 39 y, no event at S = 1); with both terms dx7 at 2.6 y, dx11 at 7.0 y. The start value alone (80% fewer cells, no PERK lesion) is diabetic sooner (dx7 at 0.2 y); the PERK lesion itself raises the insulin yield per cell and delays the hyperglycaemia while blocking regrowth: its acute effect on secretion has the opposite sign to the phenotype"
+
+- gene: EIF2S1
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "mouse knock-in fails on high-fat diet [S]"}
+  caveats:
+    - {kind: quarantined, id: perk_arm, tests: [G12, E09], note: "PERK arm quarantined until G12 passes (SPEC 9.6): mouse timing G12 and the high-fat interaction E09 fail; no result on this gene should be read as mechanistic (B.7 item 2)"}
+  alleles:
+    - id: EIF2S1_S51A
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [mouse]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "eIF2a cannot be phosphorylated"
+      effects:
+        - param: slow.K_att
+          kind: scale
+          het: {median: 2.0, gsd: 2.0}
+          hom: {median: 50.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "engineered knock-in allele (not a human variant class)"
+
+- gene: EIF2B1
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: ["PNDM"]
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "de novo PNDM [S]"}
+  caveats:
+    - {kind: quarantined, id: perk_arm, tests: [G12, E09], note: "PERK arm quarantined until G12 passes (SPEC 9.6): mouse timing G12 and the high-fat interaction E09 fail; no result on this gene should be read as mechanistic (B.7 item 2)"}
+  alleles:
+    - id: EIF2B1_dn
+      class: dominant_negative
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "eIF2B insensitive to eIF2a-P"
+      effects:
+        - param: slow.K_att
+          kind: scale
+          het: {median: 3.0, gsd: 2.0}
+          hom: {median: 3.0, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PPP1R15B
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO AR"}
+  caveats:
+    - {kind: quarantined, id: perk_arm, tests: [G12, E09], note: "PERK arm quarantined until G12 passes (SPEC 9.6): mouse timing G12 and the high-fat interaction E09 fail; no result on this gene should be read as mechanistic (B.7 item 2)"}
+  alleles:
+    - id: PPP1R15B_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "constitutive phosphatase lost: over-attenuation"
+      effects:
+        - param: slow.K_att
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: DNAJC3
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO AR (diabetes 5/5)"}
+  alleles:
+    - id: DNAJC3_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "ER co-chaperone"
+      effects:
+        - param: slow.fold
+          kind: scale
+          het: {median: 0.9, gsd: 1.5}
+          hom: {median: 0.6, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.erad
+          kind: scale
+          het: {median: 1.0, gsd: 1.5}
+          hom: {median: 0.8, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: HSPA5
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: HSPA5_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "master ER chaperone"
+      effects:
+        - param: slow.bip
+          kind: scale
+          het: {median: 0.7, gsd: 1.5}
+          hom: {median: 0.7, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ATF6
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: ["achromatopsia"]
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: achromatopsia; beta role inferred"}
+  alleles:
+    - id: ATF6_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "adaptive chaperone induction (and part of CHOP drive)"
+      effects:
+        - param: slow.atf6
+          kind: scale
+          het: {median: 0.7, gsd: 1.5}
+          hom: {median: 0.1, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ERN1
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: ERN1_hyper
+      class: GoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "IRE1 hyperactivity: more RIDD / JNK output"
+      effects:
+        - param: slow.ire1
+          kind: scale
+          het: {median: 1.5, gsd: 2.0}
+          hom: {median: 1.5, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: ERN1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "less IRE1: less adaptive XBP1 and less RIDD / JNK"
+      effects:
+        - param: slow.ire1
+          kind: scale
+          het: {median: 0.6, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: XBP1
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO polygenic"}
+  alleles:
+    - id: XBP1_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "adaptive induction. Near-silent at share 0.10 (RUN-S)"
+      effects:
+        - param: slow.xbp1
+          kind: scale
+          het: {median: 0.7, gsd: 1.5}
+          hom: {median: 0.2, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: DDIT3
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A (mechanism)"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "deletion delays Akita diabetes [S]"}
+  alleles:
+    - id: DDIT3_null
+      class: LoF
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "CHOP: terminal UPR; lowers SERCA and replication"
+      effects:
+        - param: slow.chop
+          kind: scale
+          het: {median: 0.5, gsd: 1.5}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.chop
+          kind: set
+          het: null
+          hom: {median: 0.0, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: WFS1
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["Wolfram"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: Wolfram AR (diabetes 20/20); mechanisms [S]"}
+  alleles:
+    - id: WFS1_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "ATF6 disinhibition, ER Ca leak, calpain"
+      caveats:
+        - {kind: calibrated_severity, id: wfs1_leak, tests: [G13], note: "passes G13 only through a calibrated magnitude (leak x5): 'calibrated severity' (SPEC 9.6)"}
+      effects:
+        - param: slow.wfs1
+          kind: scale
+          het: {median: 0.5, gsd: 1.5}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.wfs1
+          kind: set
+          het: null
+          hom: {median: 0.0, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.leak
+          kind: scale
+          het: {median: 1.4, gsd: 1.5}
+          hom: {median: 5.0, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G13]
+          provenance: {tag: CALIBRATED, ref: "G13 human (was x2.5)", note: "leak x2.5 / x4 / x5 gives dx7 at S = 1 never (number 0.83 at 39 y, M11 1.27) / 30.5 y / 14.5 y (human, RUN-V); x5 leaves the mouse profile non-diabetic for 1 y (6.2 mM, number 0.78)"}
+        - param: slow.calp
+          kind: scale
+          het: null
+          hom: {median: 2.0, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude", note: "inert in the human profile (SPEC 4.3.4 note on c_tox)"}
+      notes: "In the human profile the calp effect is inert and ATF6 disinhibition is net protective through chaperone induction: the whole phenotype comes from the leak (RUN-V)"
+    - id: WFS1_common
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "common allele: slightly more ER Ca leak"
+      effects:
+        - param: fast.leak
+          kind: scale
+          het: {median: 1.015, gsd: 1.5}
+          hom: {median: 1.03, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: CISD2
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["Wolfram 2"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: Wolfram 2 AR"}
+  alleles:
+    - id: CISD2_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ER-mitochondria Ca, calpain, autophagy"
+      effects:
+        - param: slow.calp
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 2.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.q_mph
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.7, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.aut
+          kind: scale
+          het: null
+          hom: {median: 0.7, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MANF
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO AR; knockout cells [S]"}
+  alleles:
+    - id: MANF_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "ER homeostasis factor"
+      effects:
+        - param: slow.fold
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.7, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.export
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: YIPF5
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO AR; mechanism [S]"}
+  alleles:
+    - id: YIPF5_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "proinsulin retained in the ER"
+      effects:
+        - param: slow.export
+          kind: scale
+          het: {median: 0.85, gsd: 1.5}
+          hom: {median: 0.3, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: IER3IP1
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO AR; mechanism [S]"}
+  alleles:
+    - id: IER3IP1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "proinsulin retained in the ER"
+      effects:
+        - param: slow.export
+          kind: scale
+          het: {median: 0.85, gsd: 1.5}
+          hom: {median: 0.3, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SEL1L
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: SEL1L_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "ERAD; HRD1 also degrades ATF6"
+      effects:
+        - param: slow.erad
+          kind: scale
+          het: {median: 0.6, gsd: 1.5}
+          hom: {median: 0.2, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SYVN1
+  hgnc_id: null
+  module: er_upr
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: SYVN1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "ERAD; HRD1 also degrades ATF6"
+      effects:
+        - param: slow.erad
+          kind: scale
+          het: {median: 0.7, gsd: 1.5}
+          hom: {median: 0.7, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.atf6
+          kind: scale
+          het: {median: 1.2, gsd: 1.5}
+          hom: {median: 1.2, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}

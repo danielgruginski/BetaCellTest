@@ -1,0 +1,848 @@
+# data/genes/mitochondria.yaml - Mitochondria and metabolic coupling
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: MT-TL1
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["MIDD", "MELAS"]
+  inheritance: ["maternal"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: MIDD/MELAS, maternal; onset about 32 y [S]"}
+  alleles:
+    - id: MTTL1_3243_h30
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "OXPHOS deficit lowers the ATP signal"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.76, gsd: 1.5}
+          hom: {median: 0.52, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "rule fast.mt = 1 - 0.8 h at heteroplasmy h (SPEC 6.6): h = 0.3 -> 0.76, h = 0.6 -> 0.52"}
+      notes: "heteroplasmy plays the role of zygosity: 'het' = heteroplasmy 0.3 (MTTL1_3243_h30), 'hom' = heteroplasmy 0.6 (the _h60 state of SPEC 6.6)"
+
+- gene: MT-TK
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  notes: "'het' = heteroplasmy 0.3, 'hom' = heteroplasmy 0.6 (SPEC 6.6)"
+  alleles:
+    - id: MTTK_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "OXPHOS deficit lowers the ATP signal (as MT-TL1)"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MT-TE
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  notes: "'het' = heteroplasmy 0.3, 'hom' = heteroplasmy 0.6 (SPEC 6.6)"
+  alleles:
+    - id: MTTE_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "OXPHOS deficit lowers the ATP signal (as MT-TL1)"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: POLG
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO (no explicit diabetes tag)"}
+  alleles:
+    - id: POLG_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "mtDNA depletion"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: TFB1M
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: TFB1M_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "lower mitochondrial translation"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.985, gsd: 2.0}
+          hom: {median: 0.97, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: UCP2
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO polygenic; hyperinsulinism link [R]"}
+  alleles:
+    - id: UCP2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "loss of uncoupling raises ATP yield (hyperinsulinism link)"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 1.08, gsd: 2.0}
+          hom: {median: 1.08, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.2
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: UCP2_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "uncoupling lowers ATP yield"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.99, gsd: 2.0}
+          hom: {median: 0.98, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: NNT
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "C/D"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO; mouse strain deletion [R]"}
+  alleles:
+    - id: NNT_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human, mouse]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "mitochondrial NADPH for peroxide removal"
+      effects:
+        - param: slow.aox
+          kind: scale
+          het: {median: 0.97, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SLC19A2
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["TRMA"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: TRMA AR, diabetes 7/7"}
+  alleles:
+    - id: SLC19A2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "thiamine-dependent oxidative metabolism"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.97, gsd: 2.0}
+          hom: {median: 0.6, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: GLUD1
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["HI/HA"]
+  inheritance: ["AD"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: HI/HA AD"}
+  alleles:
+    - id: GLUD1_gof
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "glutamate dehydrogenase gain: hyperinsulinism"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 1.5, gsd: 1.5}
+          hom: {median: 1.5, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: HADH
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: []
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO AR"}
+  alleles:
+    - id: HADH_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "loss of GDH inhibition: hyperinsulinism"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 1.05, gsd: 1.5}
+          hom: {median: 1.4, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PC
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C/D for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for PC, MPC1; rest [R]"}
+  alleles:
+    - id: PC_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "anaplerosis / shuttles feeding amplification"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.mt
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MPC1
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C/D for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO for PC, MPC1; rest [R]"}
+  alleles:
+    - id: MPC1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "anaplerosis / shuttles feeding amplification"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.mt
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MPC2
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C/D for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "HPO for PC, MPC1; rest [R]"}
+  alleles:
+    - id: MPC2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "anaplerosis / shuttles feeding amplification"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.mt
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: GPD2
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C/D for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "HPO for PC, MPC1; rest [R]"}
+  alleles:
+    - id: GPD2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "anaplerosis / shuttles feeding amplification"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.mt
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ME1
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C/D for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "HPO for PC, MPC1; rest [R]"}
+  alleles:
+    - id: ME1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "anaplerosis / shuttles feeding amplification"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.mt
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MDH1
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C/D for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "HPO for PC, MPC1; rest [R]"}
+  alleles:
+    - id: MDH1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "anaplerosis / shuttles feeding amplification"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.mt
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SLC25A12
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C/D for the row of 7 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "HPO for PC, MPC1; rest [R]"}
+  alleles:
+    - id: SLC25A12_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "anaplerosis / shuttles feeding amplification"
+      effects:
+        - param: fast.amp_gain
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.mt
+          kind: scale
+          het: {median: 1.0, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: COQ2
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: COQ2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "respiratory chain / mitochondrial translation"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.97, gsd: 2.0}
+          hom: {median: 0.65, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: COQ9
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: COQ9_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "respiratory chain / mitochondrial translation"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.97, gsd: 2.0}
+          hom: {median: 0.65, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: NARS2
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: NARS2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "respiratory chain / mitochondrial translation"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.97, gsd: 2.0}
+          hom: {median: 0.65, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: LARS2
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: LARS2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "respiratory chain / mitochondrial translation"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.97, gsd: 2.0}
+          hom: {median: 0.65, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: TARS2
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: TARS2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "respiratory chain / mitochondrial translation"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.97, gsd: 2.0}
+          hom: {median: 0.65, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PDHA1
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; individual steps need the IOM 2.0 core"}
+  alleles:
+    - id: PDHA1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "single mitochondrial steps lumped into competence"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MCU
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; individual steps need the IOM 2.0 core"}
+  alleles:
+    - id: MCU_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "single mitochondrial steps lumped into competence"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MICU1
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; individual steps need the IOM 2.0 core"}
+  alleles:
+    - id: MICU1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "single mitochondrial steps lumped into competence"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SLC8B1
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; individual steps need the IOM 2.0 core"}
+  alleles:
+    - id: SLC8B1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "single mitochondrial steps lumped into competence"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SLC25A4
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; individual steps need the IOM 2.0 core"}
+  alleles:
+    - id: SLC25A4_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "single mitochondrial steps lumped into competence"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SLC25A5
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; individual steps need the IOM 2.0 core"}
+  alleles:
+    - id: SLC25A5_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "single mitochondrial steps lumped into competence"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ATP5F1A
+  hgnc_id: null
+  module: mitochondria
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; individual steps need the IOM 2.0 core"}
+  alleles:
+    - id: ATP5F1A_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "single mitochondrial steps lumped into competence"
+      effects:
+        - param: fast.mt
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}

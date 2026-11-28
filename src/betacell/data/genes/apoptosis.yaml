@@ -1,0 +1,422 @@
+# data/genes/apoptosis.yaml - Apoptosis (BCL-2 family and execution)
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: BCL2L11
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A (mechanism); mapping confidence in SPEC 6.6: high (direction)"
+  aliases: [BIM]
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "deletion protects islets [S]"}
+  alleles:
+    - id: BCL2L11_null
+      class: LoF
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "BH3-only activator downstream of ER, oxidative and cytokine stress"
+      effects:
+        - param: slow.bim
+          kind: scale
+          het: {median: 0.5, gsd: 1.5}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.bim
+          kind: set
+          het: null
+          hom: {median: 0.0, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: BBC3
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A (mechanism); mapping confidence in SPEC 6.6: high (direction)"
+  aliases: [PUMA]
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: BBC3_null
+      class: LoF
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "BH3-only activator"
+      effects:
+        - param: slow.puma
+          kind: scale
+          het: {median: 0.5, gsd: 1.5}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.puma
+          kind: set
+          het: null
+          hom: {median: 0.0, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: BCL2
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S] / [R]"}
+  alleles:
+    - id: BCL2_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "guardians; MCL1 is translation-dependent"
+      effects:
+        - param: slow.bcl2
+          kind: scale
+          het: {median: 0.7, gsd: 1.5}
+          hom: {median: 0.7, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: BCL2_oe
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "guardian over-expression"
+      effects:
+        - param: slow.bcl2
+          kind: scale
+          het: {median: 2.0, gsd: 1.5}
+          hom: {median: 2.0, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "zygosity of the stated value not given in SPEC 6.6; entered as het"
+
+- gene: BCL2L1
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S] / [R]"}
+  alleles:
+    - id: BCL2L1_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "guardians; MCL1 is translation-dependent"
+      effects:
+        - param: slow.bclxl
+          kind: scale
+          het: {median: 0.7, gsd: 1.5}
+          hom: {median: 0.7, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: MCL1
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S] / [R]"}
+  alleles:
+    - id: MCL1_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "guardians; MCL1 is translation-dependent"
+      effects:
+        - param: slow.mcl1
+          kind: scale
+          het: {median: 0.7, gsd: 1.5}
+          hom: {median: 0.7, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: BAX
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "Bax deficiency protective [S]"}
+  alleles:
+    - id: BAX_null
+      class: LoF
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [mouse]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "pore-forming effectors"
+      effects:
+        - param: slow.bax
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.5, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: BAK1
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "Bax deficiency protective [S]"}
+  alleles:
+    - id: BAK1_null
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [mouse]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "pore-forming effectors"
+      effects:
+        - param: slow.bax
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.5, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: HRK
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: C
+  aliases: [DP5]
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: HRK_null
+      class: LoF
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "cytokine / JNK-induced BH3-only"
+      effects:
+        - param: slow.cyt_sens
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CASP3
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "B, C for the row of 4 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: CASP3_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "execution / damage-induced death"
+      effects:
+        - param: slow.exec
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CASP9
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "B, C for the row of 4 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: CASP9_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "execution / damage-induced death"
+      effects:
+        - param: slow.exec
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CASP8
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "B, C for the row of 4 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: CASP8_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "execution / damage-induced death"
+      effects:
+        - param: slow.exec
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: TP53
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: C
+  evidence_note: "B, C for the row of 4 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: TP53_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "execution / damage-induced death"
+      effects:
+        - param: slow.exec
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: XIAP
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: XIAP_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "caspase inhibitors"
+      effects:
+        - param: slow.exec
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: BIRC5
+  hgnc_id: null
+  module: apoptosis
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: BIRC5_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "caspase inhibitors"
+      effects:
+        - param: slow.exec
+          kind: scale
+          het: {median: 1.2, gsd: 2.0}
+          hom: {median: 1.2, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}

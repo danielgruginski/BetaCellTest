@@ -1,0 +1,510 @@
+# data/genes/ion_channels.yaml - Other ion channels
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: KCNK16
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: ["MODY (L114P)"]
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "L114P MODY [S]"}
+  alleles:
+    - id: KCNK16_gof
+      class: GoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "more background K current limits depolarisation"
+      effects:
+        - param: fast.g_Kbg
+          kind: scale
+          het: {median: 3.6, gsd: 2.0}
+          hom: {median: 6.0, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: SNIPPET, ref: "fold of the TALK-1 L114P current from the search digest (SPEC 6.6)"}
+      notes: "Effect is weak at the default g_Kbg (RUN-V): the allele caps the active fraction at 0.87 (het) / 0.79 (hom) and lowers secretion at 11 mM by 14% / 22% (human), but fasting glucose stays 5.00 mM and M11 2.27 vs 2.23: the MODY phenotype is NOT reproduced (left to calibration; B.7 item 4)"
+    - id: KCNK16_A277E
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "common coding variant: slightly more background K current"
+      effects:
+        - param: fast.g_Kbg
+          kind: scale
+          het: {median: 1.05, gsd: 2.0}
+          hom: {median: 1.1, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: KCNQ1
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: B
+  evidence_note: "B/C"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S] / [R]"}
+  alleles:
+    - id: KCNQ1_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "locus acts mainly on mass via the imprinted CDKN1C route"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 0.985, gsd: 3.0}
+          hom: {median: 0.97, gsd: 3.0}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+    - id: KCNQ1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: unknown
+      requires_module: null
+      mechanism: "less repolarising K current; channel role doubtful"
+      effects:
+        - param: fast.g_Kv
+          kind: scale
+          het: {median: 0.9, gsd: 3.0}
+          hom: {median: 0.9, gsd: 3.0, stated: false}
+          sign_flip_prob: 0.3
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: KCNH6
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "pedigree + mice [S]"}
+  alleles:
+    - id: KCNH6_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "early hypersecretion then failure"
+      effects:
+        - param: fast.g_Kv
+          kind: scale
+          het: {median: 0.85, gsd: 2.0}
+          hom: {median: 0.85, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.prime
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: KCNB1
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: KCNB1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "repolarising K current"
+      effects:
+        - param: fast.g_Kv
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: KCNB2
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: KCNB2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "repolarising K current"
+      effects:
+        - param: fast.g_Kv
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: KCNH2
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: KCNH2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "repolarising K current"
+      effects:
+        - param: fast.g_Kv
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: KCNMA1
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: KCNMA1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "repolarising K current"
+      effects:
+        - param: fast.g_Kv
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: KCNJ15
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO polygenic / [R]"}
+  alleles:
+    - id: KCNJ15_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "background K"
+      effects:
+        - param: fast.g_Kbg
+          kind: scale
+          het: {median: 1.05, gsd: 2.0, stated: false}
+          hom: {median: 1.05, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: KCNK3
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "HPO polygenic / [R]"}
+  alleles:
+    - id: KCNK3_risk
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "background K"
+      effects:
+        - param: fast.g_Kbg
+          kind: scale
+          het: {median: 1.05, gsd: 2.0, stated: false}
+          hom: {median: 1.05, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: CACNA1D
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: B
+  evidence_note: "B/C"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO (non-diabetes syndromes); beta role [R]"}
+  alleles:
+    - id: CACNA1D_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "L-type Ca entry for exocytosis"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 0.85, gsd: 1.5}
+          hom: {median: 0.6, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: CACNA1D_gof
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "L-type Ca entry for exocytosis"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 1.2, gsd: 1.5}
+          hom: {median: 1.2, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CACNA1C
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: B
+  evidence_note: "B/C"
+  disease: ["Timothy syndrome"]
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: CACNA1C_gof
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "Timothy syndrome hypoglycaemia"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 1.3, gsd: 1.5}
+          hom: {median: 1.3, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: CACNA1C_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "Timothy syndrome hypoglycaemia"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 0.85, gsd: 1.5}
+          hom: {median: 0.85, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CACNA1A
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; proper mapping needs the human core"}
+  alleles:
+    - id: CACNA1A_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "other Ca-channel subunits (human P/Q, T; R-type)"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CACNA1H
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; proper mapping needs the human core"}
+  alleles:
+    - id: CACNA1H_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "other Ca-channel subunits (human P/Q, T; R-type)"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CACNA1E
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; proper mapping needs the human core"}
+  alleles:
+    - id: CACNA1E_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "other Ca-channel subunits (human P/Q, T; R-type)"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CACNB2
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; proper mapping needs the human core"}
+  alleles:
+    - id: CACNB2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "other Ca-channel subunits (human P/Q, T; R-type)"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CACNA2D1
+  hgnc_id: null
+  module: ion_channels
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]; proper mapping needs the human core"}
+  alleles:
+    - id: CACNA2D1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "other Ca-channel subunits (human P/Q, T; R-type)"
+      effects:
+        - param: fast.g_Ca
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.95, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}

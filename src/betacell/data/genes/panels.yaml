@@ -1,0 +1,412 @@
+# data/genes/panels.yaml - panels of SPEC 6.7, the excluded list of SPEC 6.6 and the control loci.
+#
+# core        the 79 dagger alleles of SPEC 6.6 (77 genes), each at its screen zygosity (`screen_zygosity` of
+#             the allele). 79 singles, 3078 pairs (same-gene pairs of KCNJ11 excluded). The list is explicit:
+#             it contains quarantined loci (PERK arm: EIF2AK3_lof, PPP1R15B_lof; human profile, direction only:
+#             KCNJ11_lof, ABCC8_lof), which carry a dagger in SPEC 6.6 and were run by the validation prototype.
+#             Quarantine removes a locus from HEADLINE TABLES (9.6), not from the screen.
+core:
+  - GCK_lof
+  - G6PC2_lof
+  - SLC2A2_lof
+  - HK1_derep
+  - MTTL1_3243_h30
+  - TFB1M_risk
+  - KCNJ11_gof_mild
+  - KCNJ11_lof
+  - KCNJ11_E23K
+  - ABCC8_lof
+  - KCNK16_gof
+  - KCNQ1_risk
+  - CACNA1D_lof
+  - ATP2A2_lof
+  - RYR2_leak
+  - STX1A_red
+  - UNC13B_red
+  - SYT7_lof
+  - PCSK1_lof
+  - PAM_risk
+  - RREB1_risk
+  - STARD10_risk
+  - SLC30A8_lof
+  - TCF7L2_risk
+  - ZMIZ1_risk
+  - INS_null
+  - CDKAL1_risk
+  - TRMT10A_lof
+  - EIF2AK3_lof
+  - PPP1R15B_lof
+  - DNAJC3_lof
+  - HSPA5_red
+  - ATF6_lof
+  - ERN1_hyper
+  - XBP1_red
+  - DDIT3_null
+  - WFS1_lof
+  - CISD2_lof
+  - MANF_lof
+  - YIPF5_lof
+  - SEL1L_red
+  - CLEC16A_risk
+  - PINK1_lof
+  - ATG7_red
+  - TXNIP_null
+  - NFE2L2_red
+  - GPX1_lof
+  - SOD2_risk
+  - BCL2L11_null
+  - BBC3_null
+  - BCL2_red
+  - BCL2L1_red
+  - MCL1_red
+  - BAX_null
+  - CDKN2A_risk
+  - CDK4_lof
+  - CCND2_red
+  - DYRK1A_het
+  - MEN1_lof
+  - HNF1A_lof
+  - HNF4A_lof
+  - HNF1B_lof
+  - PDX1_lof
+  - NEUROD1_lof
+  - NKX61_red
+  - FOXO1_red
+  - GLIS3_risk
+  - RFX6_het
+  - GLP1R_risk
+  - GIPR_risk
+  - ADCY5_risk
+  - MTNR1B_risk
+  - ADRA2A_risk
+  - IRS2_red
+  - PTPN2_risk
+  - TNFAIP3_risk
+  - BACH2_risk
+  - IFIH1_risk
+  - TYK2_red
+
+# ---------------------------------------------------------------------------------------------------------------------
+# anchors: fully penetrant monogenic states and the other anchor genotypes of SPEC 9.4 that are not core loci at that
+# zygosity. Run as singles for calibration and as partners in *rescue* pairs only (SPEC 6.7).
+# ---------------------------------------------------------------------------------------------------------------------
+anchors:
+  - {allele: GCK_lof, zygosity: hom, note: "named in SPEC 6.7; anchor G03"}
+  - {allele: KCNJ11_gof_strong, zygosity: het, note: "named in SPEC 6.7; anchors G05, G06"}
+  - {allele: INS_misfold, zygosity: het, note: "named in SPEC 6.7; anchors G09 (mouse), G11"}
+  - {allele: WFS1_lof, zygosity: hom, note: "named in SPEC 6.7 (biallelic WFS1); anchor G13"}
+  - {allele: GCK_gof, zygosity: het, note: "anchor G04 (hyperinsulinism)"}
+  - {allele: KCNJ11_lof, zygosity: hom, note: "anchor G08 (hard-q, fails at defaults)"}
+  - {allele: EIF2AK3_lof, zygosity: hom, note: "anchor G12 (hard-q, PERK arm quarantined)"}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# extended: computed, not listed (SPEC 6.7): every allele with evidence grade A-C, acts_in beta_cell, enabled module,
+# not quarantined, at its screen zygosity.
+# ---------------------------------------------------------------------------------------------------------------------
+extended:
+  rule: {evidence_grades: [A, B, C], acts_in: [beta_cell], exclude_quarantined: true, require_enabled_module: true}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# environment pseudo-loci (SPEC 6.7, 7.1): scored with the same formulas as genetic loci. `scenario` names a table of
+# data/environments.toml; an IMM level fixes the autoimmune pressure at E = 2^log2_E.
+# ---------------------------------------------------------------------------------------------------------------------
+environment:
+  - {id: OB, scenario: OB, note: "demand ladder under lipid load (ffa_mode obesity): margin M11_ob"}
+  - {id: IMM_L-6, scenario: IMM, log2_E: -6.0}
+  - {id: IMM_L-5, scenario: IMM, log2_E: -5.0}
+  - {id: IMM_L-4, scenario: IMM, log2_E: -4.0, note: "the wild type first fails here (RUN-V)"}
+  - {id: IMM_L-3, scenario: IMM, log2_E: -3.0}
+  - {id: IMM_L-2, scenario: IMM, log2_E: -2.0}
+  - {id: IMM_L-1, scenario: IMM, log2_E: -1.0}
+  - {id: IMM_L0, scenario: IMM, log2_E: 0.0}
+  - {id: PX50, scenario: PX50, note: "remove 50% of the cells at age 30"}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# quarantined sets that are defined on a combination, not on one gene (SPEC 9.6). Gene- and allele-level caveats
+# (PERK arm, K(ATP) loss severity, direction-only and calibrated-severity labels) are in the module files.
+# ---------------------------------------------------------------------------------------------------------------------
+quarantined_sets:
+  - id: ins_misfold_x_chop_mouse
+    alleles: [INS_misfold, DDIT3_null]
+    profiles: [mouse]
+    tests: [G10, E01]
+    note: "dominant INS misfolding x CHOP in the mouse profile: complete loss of CHOP prevents diabetes instead of delaying it; half dosage delays 5.6 -> 15.5 weeks (RUN-V)"
+
+# ---------------------------------------------------------------------------------------------------------------------
+# controls (SPEC 6.7, 7.7): 5 sham alleles (all multipliers 1; they must give eps = 0 exactly, test C01) and 5 decoy
+# alleles on num.decoy_1..5, registered parameters that no equation reads (they must never appear in a ranked table,
+# test C02). Same schema as the module files; class `control` is legal only here. The sham handles are gene handles
+# that no core allele targets, so a sham never forms a same-parameter pair with a core locus. Decoy magnitudes are
+# arbitrary (ASSUMED) non-neutral numbers.
+# ---------------------------------------------------------------------------------------------------------------------
+controls:
+  genes:
+    - gene: SHAM1
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: SHAM1_sham
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "sham allele: every multiplier is exactly 1"
+          effects:
+            - param: slow.redif
+              kind: scale
+              het: {median: 1.0, gsd: 1.5}
+              hom: {median: 1.0, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: neutral by construction"}
+    - gene: SHAM2
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: SHAM2_sham
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "sham allele: every multiplier is exactly 1"
+          effects:
+            - param: fast.K_GK
+              kind: scale
+              het: {median: 1.0, gsd: 1.5}
+              hom: {median: 1.0, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: neutral by construction"}
+    - gene: SHAM3
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: SHAM3_sham
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "sham allele: every multiplier is exactly 1"
+          effects:
+            - param: fast.g_Kv
+              kind: scale
+              het: {median: 1.0, gsd: 1.5}
+              hom: {median: 1.0, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: neutral by construction"}
+    - gene: SHAM4
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: SHAM4_sham
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "sham allele: every multiplier is exactly 1"
+          effects:
+            - param: slow.exec
+              kind: scale
+              het: {median: 1.0, gsd: 1.5}
+              hom: {median: 1.0, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: neutral by construction"}
+    - gene: SHAM5
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: SHAM5_sham
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "sham allele: every multiplier is exactly 1"
+          effects:
+            - param: slow.iapp
+              kind: scale
+              het: {median: 1.0, gsd: 1.5}
+              hom: {median: 1.0, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: neutral by construction"}
+    - gene: DECOY1
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: DECOY1_decoy
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "decoy allele: changes a registered parameter that no equation reads"
+          effects:
+            - param: num.decoy_1
+              kind: scale
+              het: {median: 0.5, gsd: 1.5}
+              hom: {median: 0.25, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: arbitrary magnitude on a parameter no equation reads"}
+    - gene: DECOY2
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: DECOY2_decoy
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "decoy allele: changes a registered parameter that no equation reads"
+          effects:
+            - param: num.decoy_2
+              kind: scale
+              het: {median: 0.5, gsd: 1.5}
+              hom: {median: 0.25, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: arbitrary magnitude on a parameter no equation reads"}
+    - gene: DECOY3
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: DECOY3_decoy
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "decoy allele: changes a registered parameter that no equation reads"
+          effects:
+            - param: num.decoy_3
+              kind: scale
+              het: {median: 0.5, gsd: 1.5}
+              hom: {median: 0.25, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: arbitrary magnitude on a parameter no equation reads"}
+    - gene: DECOY4
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: DECOY4_decoy
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "decoy allele: changes a registered parameter that no equation reads"
+          effects:
+            - param: num.decoy_4
+              kind: scale
+              het: {median: 0.5, gsd: 1.5}
+              hom: {median: 0.25, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: arbitrary magnitude on a parameter no equation reads"}
+    - gene: DECOY5
+      hgnc_id: null
+      module: controls
+      acts_in: beta_cell
+      evidence_grade: null
+      disease: []
+      inheritance: []
+      provenance_gene: {tag: ASSUMED, ref: "negative control (SPEC 6.7, 7.7); not a gene"}
+      alleles:
+        - id: DECOY5_decoy
+          class: control
+          screen: false
+          screen_zygosity: het
+          species_of_evidence: [human, mouse]
+          mapping_confidence: high
+          requires_module: null
+          mechanism: "decoy allele: changes a registered parameter that no equation reads"
+          effects:
+            - param: num.decoy_5
+              kind: scale
+              het: {median: 0.5, gsd: 1.5}
+              hom: {median: 0.25, gsd: 1.5}
+              sign_flip_prob: 0.0
+              calibrated_by: []
+              provenance: {tag: ASSUMED, ref: "negative control: arbitrary magnitude on a parameter no equation reads"}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# excluded in v1 (no mechanistic handle), with the reason (SPEC 6.6, verbatim). Items are gene symbols or the
+# SPEC's wording where it excludes an allele class or a group.
+# ---------------------------------------------------------------------------------------------------------------------
+excluded:
+  - {items: ["GCKR", "ALDOB", "PGM1", "PMM2"], reason: "act in liver / glycosylation; no hepatic module"}
+  - {items: ["SLC16A1"], reason: "needs a pyruvate / exercise input"}
+  - {items: ["ABCC9", "GCGR", "CASR", "SSTR2"], reason: "not beta-cell intrinsic (smooth muscle, alpha cell, paracrine)"}
+  - {items: ["TRPM2", "TRPM4", "TRPM5"], reason: "no non-selective cation current in Tier R"}
+  - {items: ["KCNN2", "KCNN3", "KCNN4", "ATP2B1-4", "SLC8A1", "STIM1", "ORAI1", "TRPC1", "PFKM", "PFKL", "PFKP"], reason: "handle exists only in Tier F (K(Ca), PMCA, store-operated current, PFK); they shape oscillations, which Tier R does not carry"}
+  - {items: ["SCN3A", "SCN8A", "SCN9A", "SCN1B", "GABRA2 and Cl- transporters"], reason: "human-specific currents; need the Riz 2014 core (stage 7)"}
+  - {items: ["PLAGL1", "HYMAI", "ZFP57"], reason: "time-windowed neonatal expression defect; no developmental clock"}
+  - {items: ["MAFA S64F", "HNF4A neonatal hyperinsulinism", "AKT2 / INSR gain of function"], reason: "sex-dimorphic or developmental or insulin-action phenotypes outside the model"}
+  - {items: ["KLF11", "BLK", "APPL1"], reason: "reported as refuted or doubtful monogenic diabetes genes SNIPPET (ClinGen digest); kept in the catalog file with evidence_grade: D and no effects"}
+  - {items: ["SLC29A3", "DUT"], reason: "cause of beta-cell loss unknown"}
+  - {items: ["HFE", "SLC40A1", "CP"], reason: "no iron module"}
+  - {items: ["SIRT1"], reason: "direction debated"}
+  - {items: ["INS VNTR"], reason: "acts through thymic expression (out of cell, mechanism not a pressure level)"}

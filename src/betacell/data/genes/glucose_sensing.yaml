@@ -1,0 +1,205 @@
+# data/genes/glucose_sensing.yaml - Glucose sensing
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: GCK
+  hgnc_id: null
+  module: glucose_sensing
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: ["MODY2", "PNDM", "hyperinsulinism"]
+  inheritance: ["AD", "AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: MODY2 AD, PNDM AR, hyperinsulinism AD; stable fasting 5.4-8.3 mM [S]"}
+  alleles:
+    - id: GCK_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "glucose sensor; heterozygous loss is a regulated set-point shift"
+      effects:
+        - param: fast.v_GK
+          kind: scale
+          het: {median: 0.7, gsd: 1.15}
+          hom: {median: 0.05, gsd: 1.15}
+          sign_flip_prob: 0.0
+          calibrated_by: [G01]
+          provenance: {tag: CAL, ref: "G01", note: "het 0.70 is the calibrated anchor (not the additive 0.5): 6.82 mM stable (RUN-V); hom 0.05 is an assumed prior (G03 is hold-out)"}
+    - id: GCK_gof
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "activating variant lowers the glucose S0.5 of glucokinase: hyperinsulinism"
+      effects:
+        - param: fast.K_GK
+          kind: scale
+          het: {median: 0.6, gsd: 1.5}
+          hom: {median: 0.45, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: GCK_common
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "common allele with a very small loss of glucokinase flux"
+      effects:
+        - param: fast.v_GK
+          kind: scale
+          het: {median: 0.99, gsd: 1.5}
+          hom: {median: 0.98, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: G6PC2
+  hgnc_id: null
+  module: glucose_sensing
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "knockout mice about -15% fasting glucose [S]; allele labelling inconsistent [S]"}
+  alleles:
+    - id: G6PC2_lof
+      class: LoF
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human, mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "futile cycle opposing glucokinase sets the secretion threshold"
+      effects:
+        - param: fast.phi_G6PC2
+          kind: scale
+          het: {median: 0.5, gsd: 1.5}
+          hom: null
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: fast.phi_G6PC2
+          kind: set
+          het: null
+          hom: {median: 0.0, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: G6PC2_raising
+      class: risk_common
+      screen: false
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "common glucose-raising allele: slightly larger futile-cycle fraction; allele labelling inconsistent"
+      effects:
+        - param: fast.phi_G6PC2
+          kind: scale
+          het: {median: 1.04, gsd: 1.5}
+          hom: {median: 1.08, gsd: 1.5}
+          sign_flip_prob: 0.3
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: SLC2A2
+  hgnc_id: null
+  module: glucose_sensing
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: ["Fanconi-Bickel"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: Fanconi-Bickel AR; human beta cells use GLUT1/3 [R]"}
+  notes: "mapping confidence in SPEC 6.6: medium (mouse), low (human)"
+  alleles:
+    - id: SLC2A2_lof
+      class: LoF
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human, mouse]
+      mapping_confidence: {human: low, mouse: medium}
+      requires_module: null
+      mechanism: "glucose entry; the model predicts no heterozygous effect"
+      effects:
+        - param: fast.V_glut
+          kind: scale
+          het: {median: 0.5, gsd: 2.0}
+          hom: {median: 0.05, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: SLC2A1
+  hgnc_id: null
+  module: glucose_sensing
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO (no diabetes feature)"}
+  alleles:
+    - id: SLC2A1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "main human beta-cell transporter"
+      effects:
+        - param: fast.V_glut
+          kind: scale
+          het: {median: 0.5, gsd: 2.0}
+          hom: {median: 0.5, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: HK1
+  hgnc_id: null
+  module: glucose_sensing
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: ["congenital hyperinsulinism"]
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "non-coding variants in congenital hyperinsulinism [S]"}
+  alleles:
+    - id: HK1_derep
+      class: derepression
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "disallowed low-Km hexokinase switched on: secretion at low glucose"
+      effects:
+        - param: fast.v_HK
+          kind: set
+          het: {median: 0.15, gsd: 1.0}
+          hom: {median: 0.3, gsd: 1.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}

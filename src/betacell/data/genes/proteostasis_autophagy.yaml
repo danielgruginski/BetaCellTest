@@ -1,0 +1,189 @@
+# data/genes/proteostasis_autophagy.yaml - Mitophagy and autophagy (second half of the SPEC table 'Redox, mitophagy, autophagy')
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: CLEC16A
+  hgnc_id: null
+  module: proteostasis_autophagy
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "T1D locus; islet mechanism [S]"}
+  alleles:
+    - id: CLEC16A_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "mitophagy"
+      effects:
+        - param: slow.q_mph
+          kind: scale
+          het: {median: 0.92, gsd: 1.5}
+          hom: {median: 0.85, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: PINK1
+  hgnc_id: null
+  module: proteostasis_autophagy
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: ["Parkinson disease"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: Parkinson AR; beta role inferred"}
+  alleles:
+    - id: PINK1_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "mitophagy"
+      effects:
+        - param: slow.q_mph
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.5, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: PRKN
+  hgnc_id: null
+  module: proteostasis_autophagy
+  acts_in: beta_cell
+  evidence_grade: C
+  disease: ["Parkinson disease"]
+  inheritance: ["AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: Parkinson AR; beta role inferred"}
+  alleles:
+    - id: PRKN_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "mitophagy"
+      effects:
+        - param: slow.q_mph
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.5, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ATG7
+  hgnc_id: null
+  module: proteostasis_autophagy
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "beta-cell knockout [R]"}
+  alleles:
+    - id: ATG7_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [mouse]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "autophagy of aggregates and mitochondria"
+      effects:
+        - param: slow.aut
+          kind: scale
+          het: {median: 0.7, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.q_mph
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.5, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: ATG5
+  hgnc_id: null
+  module: proteostasis_autophagy
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "beta-cell knockout [R]"}
+  alleles:
+    - id: ATG5_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [mouse]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "autophagy of aggregates and mitochondria"
+      effects:
+        - param: slow.aut
+          kind: scale
+          het: {median: 0.7, gsd: 2.0}
+          hom: {median: 0.3, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: slow.q_mph
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.5, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "SPEC 6.6 names only ATG7_red for the row ATG7, ATG5; the row effect is applied"
+
+- gene: SQSTM1
+  hgnc_id: null
+  module: proteostasis_autophagy
+  acts_in: beta_cell
+  evidence_grade: D
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "[R]"}
+  alleles:
+    - id: SQSTM1_red
+      class: hypomorph
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "selective autophagy receptor"
+      effects:
+        - param: slow.aut
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}

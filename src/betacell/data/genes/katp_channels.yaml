@@ -1,0 +1,148 @@
+# data/genes/katp_channels.yaml - K(ATP) channel
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: KCNJ11
+  hgnc_id: HGNC:6257
+  module: katp_channels
+  complex: KATP
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "mapping confidence in SPEC 6.6: high (direction), medium (size)"
+  disease: ["PNDM2", "TNDM3", "MODY13", "HHF2", "T2D-GWAS"]
+  inheritance: ["AD", "AR"]
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: PNDM2, TNDM3, MODY13, HHF2; IC50 shift [S]; about 90% sulfonylurea transfer [S]"}
+  alleles:
+    - id: KCNJ11_gof_strong
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "reduced ATP inhibition of Kir6.2; channel stays open at high glucose"
+      effects:
+        - param: fast.f_ATP
+          kind: scale
+          het: {median: 3.2, gsd: 1.3}
+          hom: {median: 12.0, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: [G05]
+          provenance: {tag: SNIPPET, ref: "Proks 2004 PNAS digest: ATP IC50 6.6 -> about 21 uM (heterozygous mix) -> about 83 uM (homomeric)"}
+      notes: "sulfonylurea clamp = fast.gbar_KATP x0.02 (G06, hold-out)"
+    - id: KCNJ11_gof_mild
+      class: GoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "mildly reduced ATP inhibition of Kir6.2: graded loss of secretion"
+      effects:
+        - param: fast.f_ATP
+          kind: scale
+          het: {median: 1.7, gsd: 1.5}
+          hom: {median: 3.0, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "SPEC 6.6 mapping confidence: high (direction), medium (size); the prior width is the medium floor"
+    - id: KCNJ11_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human, mouse]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "fewer functional channels"
+      caveats:
+        - {kind: quarantined, id: katp_lof_human_severity, profiles: [human], tests: [G08], note: "human severity of K(ATP) loss: hard-q test G08 fails (4.69 mM, not hypoglycaemic; SPEC 9.6, B.7 item 4)"}
+        - {kind: direction_only, id: katp_lof_human_severity, profiles: [human], tests: [G08], note: "direction only (SPEC 9.6)"}
+      effects:
+        - param: fast.gbar_KATP
+          kind: scale
+          het: {median: 0.5, gsd: 1.5}
+          hom: {median: 0.05, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G08]
+          provenance: {tag: ASSUMED, ref: "channel number proportional to functional subunit dosage"}
+    - id: KCNJ11_E23K
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      odds_ratio: {value: 1.15, tag: RECALLED, ref: "Gloyn 2003"}
+      mechanism: "very small loss of ATP inhibition (unproven)"
+      effects:
+        - param: fast.f_ATP
+          kind: scale
+          het: {median: 1.02, gsd: 2.0}
+          hom: {median: 1.04, gsd: 2.0}
+          sign_flip_prob: 0.1
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: ABCC8
+  hgnc_id: null
+  module: katp_channels
+  complex: KATP
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "mapping confidence in SPEC 6.6: high / medium"
+  disease: ["PNDM3", "TNDM2", "MODY12", "HHF1"]
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO: PNDM3, TNDM2, MODY12, HHF1"}
+  alleles:
+    - id: ABCC8_gof
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "reduced ATP inhibition (MgADP activation): channel stays open"
+      effects:
+        - param: fast.f_ATP
+          kind: scale
+          het: {median: 2.2, gsd: 1.5}
+          hom: {median: 6.0, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "SPEC 6.6 mapping confidence: high / medium; the prior width is the medium floor"
+    - id: ABCC8_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: high
+      requires_module: null
+      mechanism: "fewer functional channels (trafficking)"
+      caveats:
+        - {kind: quarantined, id: katp_lof_human_severity, profiles: [human], tests: [G08], note: "human severity of K(ATP) loss: hard-q test G08 fails (4.69 mM, not hypoglycaemic; SPEC 9.6, B.7 item 4)"}
+        - {kind: direction_only, id: katp_lof_human_severity, profiles: [human], tests: [G08], note: "direction only (SPEC 9.6)"}
+      effects:
+        - param: fast.gbar_KATP
+          kind: scale
+          het: {median: 0.5, gsd: 1.5}
+          hom: {median: 0.05, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G08]
+          provenance: {tag: ASSUMED, ref: "channel number proportional to functional subunit dosage"}

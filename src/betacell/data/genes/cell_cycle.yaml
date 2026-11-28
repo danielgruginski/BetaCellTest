@@ -1,0 +1,388 @@
+# data/genes/cell_cycle.yaml - Cell cycle and mass
+#
+# Gene catalog of SPEC 6.6 in the file format of SPEC 6.2. DATA, not code: correct it here, no code change needed.
+# EPISTEMIC STATUS: every magnitude is an ASSUMED prior unless its provenance names a CAL anchor or a SNIPPET fold.
+# Gene -> disease -> inheritance statements are HPO unless marked; mechanism statements are search digests [S] or
+# recalled [R]. Nothing in this file was checked against a full text (SPEC 0, 6.6).
+#
+# Conventions beyond the worked example of SPEC 6.2 (all optional keys; validated by betacell.genes.schema):
+#   het / hom        {median, gsd}; `null` = the effect is absent at this zygosity; `stated: false` = SPEC 6.6 gives
+#                    no value for this zygosity and the value of the other zygosity is carried over (rows composed
+#                    with it are flagged `unstated`). A scale -> set switch between het and hom ("x0.5 ; =0") is
+#                    written as two effects on the same parameter. gsd follows loader rule 3: the floor of the
+#                    mapping confidence (high 1.15, medium 1.5, low 2.0, unknown 3.0), at least 1.5 for ASSUMED.
+#   median           a number, or {human: ..., mouse: ...} when the species differ.
+#   evidence_grade   one letter; `evidence_note` keeps the SPEC wording when it gives a range ("A/B", "C-D").
+#   hgnc_id          null unless the SPEC states it (no identifier was looked up).
+#   caveats          [{kind: quarantined | direction_only | calibrated_severity, id, profiles, tests, note}] (9.6).
+#   aliases, notes, excluded (reason; gene kept without effects).
+
+- gene: CDKN2A
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: B
+  evidence_note: "B/C"
+  aliases: [CDKN2B]
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: RECALLED, ref: "model memory, not verified (SPEC 6.6)", note: "9p21 T2D locus [R]"}
+  notes: "locus CDKN2A/CDKN2B (9p21); one catalog entry for the row 'CDKN2A/CDKN2B' of SPEC 6.6"
+  alleles:
+    - id: CDKN2A_risk
+      class: risk_common
+      screen: true
+      screen_zygosity: hom
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "replicative capacity"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 0.95, gsd: 2.0}
+          hom: {median: 0.9, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: [G30]
+          provenance: {tag: ASSUMED, ref: "scaled by liability calibration (9.4)"}
+
+- gene: CDK4
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "Cdk4-null mice [S]"}
+  alleles:
+    - id: CDK4_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [mouse]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "G1 kinases"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.3, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: init.B0
+          kind: scale
+          het: {median: 1.0, gsd: 1.5}
+          hom: {median: 0.6, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size"}
+
+- gene: CDK6
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "Cdk4-null mice [S]"}
+  alleles:
+    - id: CDK6_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [mouse]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "G1 kinases"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 0.9, gsd: 2.0}
+          hom: {median: 0.5, gsd: 2.0}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CCND2
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "[S]"}
+  alleles:
+    - id: CCND2_red
+      class: hypomorph
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "main beta-cell D-cyclin"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.5, gsd: 1.5}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+    - id: CCND2_gof
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: []
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "main beta-cell D-cyclin"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 1.5, gsd: 1.5}
+          hom: {median: 1.5, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: DYRK1A
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: A
+  evidence_note: "A/B"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: SNIPPET, ref: "gene research sweep, search digest (SPEC 6.6); page not opened", note: "mice [S]"}
+  alleles:
+    - id: DYRK1A_het
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [mouse]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "haploinsufficiency lowers mass"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 0.6, gsd: 1.5}
+          hom: {median: 0.6, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+        - param: init.B0
+          kind: scale
+          het: {median: 0.8, gsd: 1.5}
+          hom: {median: 0.8, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "developmental start value, not simulated (SPEC 5.1); assumed size"}
+
+- gene: MEN1
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: A
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: MEN1_lof
+      class: LoF
+      screen: true
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: medium
+      requires_module: null
+      mechanism: "brakes on replication"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 2.0, gsd: 1.5}
+          hom: {median: 2.0, gsd: 1.5, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: CDKN1C
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: B
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: CDKN1C_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "brakes on replication"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 1.5, gsd: 2.0}
+          hom: {median: 1.5, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "maternal allele (imprinted locus); entered as het"
+    - id: CDKN1C_gain
+      class: GoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "brakes on replication"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 0.8, gsd: 2.0}
+          hom: {median: 0.8, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+      notes: "zygosity of the stated value not given in SPEC 6.6; entered as het"
+
+- gene: PTEN
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C, D for the row of 5 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: PTEN_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "growth brakes"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 1.3, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: TSC1
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C, D for the row of 5 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: TSC1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "growth brakes"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 1.3, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: TSC2
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C, D for the row of 5 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: TSC2_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "growth brakes"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 1.3, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: STK11
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C, D for the row of 5 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: STK11_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "growth brakes"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 1.3, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
+
+- gene: RB1
+  hgnc_id: null
+  module: cell_cycle
+  acts_in: beta_cell
+  evidence_grade: D
+  evidence_note: "C, D for the row of 5 genes; per-gene grade not given, weakest taken"
+  disease: []
+  inheritance: []
+  provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO"}
+  alleles:
+    - id: RB1_lof
+      class: LoF
+      screen: false
+      screen_zygosity: het
+      species_of_evidence: [human]
+      mapping_confidence: low
+      requires_module: null
+      mechanism: "growth brakes"
+      effects:
+        - param: slow.rep
+          kind: scale
+          het: {median: 1.3, gsd: 2.0}
+          hom: {median: 1.3, gsd: 2.0, stated: false}
+          sign_flip_prob: 0.0
+          calibrated_by: []
+          provenance: {tag: ASSUMED, ref: "SPEC 6.6: assumed prior magnitude"}
