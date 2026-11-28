@@ -1134,9 +1134,12 @@ def test_sampled_magnitudes_follow_spec_6_5(cat_human, reg_human, draws_human):
     want = np.minimum(0.70 * np.exp(np.log(1.15) * z_of("GCK_lof")), 1.0)
     assert np.allclose(p["fast.v_GK"][:, 0], want, rtol=1e-12) and np.all(p["fast.v_GK"] <= 1.0)
     assert np.unique(p["fast.v_GK"]).size == 64
-    # het and hom forms share the score
+    # het and hom forms share the score; the hom magnitude is an assumed prior and carries the ASSUMED floor
+    # gsd 1.5 of loader rule 3 (only the het value 0.70 is the G01 anchor with gsd 1.15)
     p_hom, _ = compose(base, ["GCK:GCK_lof/GCK_lof"] * 64, cat_human, draws=draws_human, member_index=members)
-    assert np.allclose(p_hom["fast.v_GK"][:, 0], np.minimum(0.05 * np.exp(np.log(1.15) * z_of("GCK_lof")), 1.0))
+    assert np.allclose(p_hom["fast.v_GK"][:, 0], np.minimum(0.05 * np.exp(np.log(1.5) * z_of("GCK_lof")), 1.0))
+    gck = cat_human.alleles["GCK_lof"].effects[0]
+    assert (gck.het.gsd, gck.hom.gsd) == (1.15, 1.5)
     # near-neutral median (|ln median| < 0.1): the draw is on the deviation from 1
     p, _ = compose(base, ["TFB1M:TFB1M_risk/TFB1M_risk"] * 64, cat_human, draws=draws_human, member_index=members)
     want = np.maximum(1.0 + (0.97 - 1.0) * np.exp(np.log(2.0) * z_of("TFB1M_risk")), SCALE_FLOOR)

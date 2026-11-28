@@ -28,8 +28,9 @@ author model code.
 
 ```
 pip install -e .[dev]
-python -m pytest -q                 # fast tests
-python -m pytest -q -m "not slow"   # skip anything marked slow
+python -m pytest -q                 # everything, including the tests marked slow (8-9 min on 4 cores)
+python -m pytest -q -m "not slow"   # skip anything marked slow (about 2 min)
+python -m pytest -q -m slow         # only the slow tests: full margins, explicit reference run, Tier F table
 ```
 
 ## First steps

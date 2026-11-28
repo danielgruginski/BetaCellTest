@@ -61,6 +61,9 @@ __all__ = ["ScreenError", "ScreenBackend", "EffectBackend", "ToyBackend", "Catal
 
 _THREAD_VARS: tuple[str, ...] = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 _STAGE_MAP, _STAGE_TRIPLE_ENSEMBLE = "P", "TE"
+#: A locus that changes the start value of cell number is a developmental defect taken as an input, not a simulated
+#: mechanism (SPEC 5.1, 6.6): its genotypes carry the flag ``developmental`` in the ``genotypes`` table.
+_START_VALUE = "init.B0"
 _ENSEMBLE_STAGES: tuple[str, ...] = ("E", _STAGE_TRIPLE_ENSEMBLE)
 _EVIDENCE_ORDER: tuple[str, ...] = ("A", "B", "C", "D")                         # best -> worst
 _MAPPING_ORDER: tuple[str, ...] = ("high", "medium", "low", "unknown")          # best -> worst
@@ -321,9 +324,14 @@ class CatalogBackend(EffectBackend):
     minimum, clipping and domain flags, SPEC 6.4) with the catalog's effect-size draws (SPEC 6.5).
 
     Build it with :meth:`from_config`. Control loci are the catalog's ``controls`` panel. Dose-response curve
-    points and the parameter-space map are pseudo-loci with explicit effects and are composed here. Environment
-    pseudo-loci of the catalog are not screened: ``evaluate`` has no scenario argument (SPEC 8.4), so they
-    cannot be expressed as parameter rows.
+    points and the parameter-space map are pseudo-loci with explicit effects and are composed here.
+
+    Environment pseudo-loci of the catalog (SPEC 6.7, 7.1; panel ``environment``) are served as explicit-effect
+    loci on environment parameters, which ``engine.evaluate`` honours row by row: ``OB`` sets the lipid mode
+    ``env.ffa_mode`` to ``"obesity"`` (the demand ladder then is scenario ``OB``: ``M11_ob``) and an ``IMM`` level
+    sets the autoimmune pressure ``env.E = 2^log2_E`` under the demand ladder. They may share a set with catalog
+    loci (G x E). A pseudo-locus that is an event (``PX50``: cell removal) is not a parameter row; it is listed
+    in :attr:`skipped_environment` and not served.
     """
 
     def __init__(self, catalog: Any, panel: str, evaluator: Evaluator | None, *, base: ParamSet | None = None,
@@ -331,18 +339,45 @@ class CatalogBackend(EffectBackend):
                  known: Iterable[Iterable[str]] = ()) -> None:
         self.catalog = catalog
         self.panel = panel
-        loci = [self._adapt(l) for l in catalog.panel(panel) if getattr(l, "gene", None) is not None]
+        self.skipped_environment: tuple[str, ...] = ()
+        loci = []
+        for locus in catalog.panel(panel):
+            if getattr(locus, "kind", "gene") == "environment":
+                adapted = self._adapt_environment(locus)
+                if adapted is None:
+                    self.skipped_environment += (str(locus.id),)
+                    continue
+                loci.append(adapted)
+            elif getattr(locus, "gene", None) is not None:
+                loci.append(self._adapt(locus))
         super().__init__(loci, evaluator, base=catalog.registry.defaults() if base is None else base,
                          members=members, sample=sample, controls=controls, known=known)
 
     @classmethod
     def from_config(cls, cfg: ScreenConfig, evaluator: Evaluator | None = None, *,
-                    members: ParamSet | None = None, known: Iterable[Iterable[str]] = ()) -> "CatalogBackend":
-        """Load the packaged catalog for the run's profile and serve ``cfg.panel``."""
+                    members: ParamSet | None = None,
+                    known: Iterable[Iterable[str]] | None = None) -> "CatalogBackend":
+        """Load the packaged catalog for the run's profile and serve ``cfg.panel``.
+
+        ``known``: listed interactions as pairs of allele or locus ids; default: the allele x allele pairs of
+        ``data/validation/interactions.yaml`` for the profile (SPEC 7.3: they always enter stage E).
+        """
         from ..genes.catalog import load_catalog
 
+        if known is None:
+            from ..validation.registry import known_allele_pairs
+
+            known = known_allele_pairs(cfg.run.profile)
         registry = ParamRegistry.load(cfg.run.profile, calibrated=cfg.run.calibrated)
         return cls(load_catalog(registry=registry), cfg.panel, evaluator, members=members, known=known)
+
+    def known_pairs(self, cfg: ScreenConfig) -> frozenset[frozenset[str]]:
+        """Listed interactions as pairs of locus ids; a pair given by allele ids is matched to the panel's loci
+        (``allele@zygosity``), pairs with an allele outside the panel are dropped."""
+        locus_id = {l.id: l.id for l in self._loci}
+        locus_id.update({l.allele: l.id for l in self._loci})
+        pairs = (frozenset(locus_id.get(name) for name in pair) for pair in self._known)
+        return frozenset(pair for pair in pairs if None not in pair and len(pair) == 2)
 
     def _adapt(self, locus: Any) -> ScreenLocus:
         """A catalog locus as a :class:`ScreenLocus` carrying its median effects (for the same-parameter rule
@@ -360,6 +395,28 @@ class CatalogBackend(EffectBackend):
                            kind=kind, allele_class=allele.cls, evidence=locus.evidence_grade or "",
                            mapping_confidence=locus.mapping_confidence or "",
                            flip_prob=float(allele.max_flip_prob), source=locus)
+
+    @staticmethod
+    def _adapt_environment(locus: Any) -> ScreenLocus | None:
+        """An environment pseudo-locus of the catalog as a locus with explicit effects on environment
+        parameters; None if it cannot be written as a parameter row (an event)."""
+        from ..types import FFA_MODES, load_environments
+
+        settings = dict(locus.environment or {})
+        table = load_environments()["scenario"].get(settings.get("scenario"), {})
+        effects: list[ParamEffect] = []
+        if table.get("events"):
+            return None
+        if "log2_E" in settings:
+            effects.append(ParamEffect("env.E", "set", float(2.0 ** float(settings["log2_E"]))))
+        elif table.get("ffa_mode", FFA_MODES[0]) != FFA_MODES[0]:
+            effects.append(ParamEffect("env.ffa_mode", "set", float(FFA_MODES.index(table["ffa_mode"]))))
+            if "FFA" in table:
+                effects.append(ParamEffect("env.FFA", "set", float(table["FFA"])))
+        if not effects:
+            return None
+        return ScreenLocus(gene=str(locus.gene), allele=str(locus.id), effects=tuple(effects), module=locus.module,
+                           kind="environment")
 
     def control_loci(self, cfg: ScreenConfig) -> Sequence[ScreenLocus]:
         return tuple(self._adapt(l) for l in self.catalog.panel("controls")) if self.controls else ()
@@ -389,8 +446,9 @@ class CatalogBackend(EffectBackend):
 
         ids = np.asarray(member_ids, dtype=np.int64)
         explicit = np.array([bool(s) and all(l.source is None for l in s) for s in sets], dtype=bool)
-        if any(l.source is None for s, e in zip(sets, explicit) if not e for l in s):
-            raise ScreenError("a set mixes catalog loci with explicit-effect pseudo-loci")
+        mixed = [i for i, (s, e) in enumerate(zip(sets, explicit)) if not e and any(l.source is None for l in s)]
+        if any(l.kind != "environment" for i in mixed for l in sets[i] if l.source is None):
+            raise ScreenError("a set mixes catalog loci with explicit-effect pseudo-loci other than environments")
         sampled = self.sample and cfg.ensemble.sample_effects
         groups = [np.flatnonzero(explicit), np.flatnonzero(~explicit & ((ids < 0) | (not sampled))),
                   np.flatnonzero(~explicit & (ids >= 0) & sampled)]
@@ -405,11 +463,16 @@ class CatalogBackend(EffectBackend):
                 out = compose_effects(base, [sets[i] for i in rows])
                 p, flags = out.params, (out.clipped, out.extrapolated)
             else:
-                genotypes = [Genotype().combine(*(l.source.genotype for l in sets[i])) for i in rows]
+                genotypes = [Genotype().combine(*(l.source.genotype for l in sets[i] if l.source is not None))
+                             for i in rows]
                 draws = self._catalog_draws(cfg) if which == 2 else None
                 p, report = compose(base, genotypes, self.catalog, draws=draws,
                                     member_index=ids[rows] if which == 2 else None)
                 flags = (report.clipped, report.extrapolated)
+                environments = [tuple(l for l in sets[i] if l.source is None) for i in rows]
+                if any(environments):                   # G x E: the environment acts on the composed genotype
+                    out = compose_effects(p if p.n == rows.size else p.tile(rows.size), environments)
+                    p, flags = out.params, (flags[0] | out.clipped, flags[1] | out.extrapolated)
             parts.append(p if p.n == rows.size else p.tile(rows.size))
             clipped[rows], extrapolated[rows] = flags
         order = np.concatenate([rows for rows in groups if rows.size])
@@ -699,6 +762,7 @@ def _genotypes_of(store: RunStore, stages: Sequence[str], space: _Space) -> pd.D
             ("clipped", bool(any_flag.at[gid, "compose_clipped"])),
             ("extrapolated", bool(any_flag.at[gid, "compose_extrapolated"])),
             ("dx11_rule=renal", bool(renal.at[gid])), ("dose_response", bool(shared)),
+            ("developmental", any(_START_VALUE in l.active_params for l in loci)),
             ("control", any(l.is_control for l in loci))) if on]
         records.append((gid, int(order), list(loci_ids), list(modules), key,
                         _worst((l.evidence for l in loci), _EVIDENCE_ORDER),

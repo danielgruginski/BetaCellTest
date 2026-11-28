@@ -191,6 +191,8 @@
   disease: ["MEHMO"]
   inheritance: []
   provenance_gene: {tag: HPO, ref: "HPO 2026-09-02 genes_to_disease / phenotype.hpoa", note: "HPO (MEHMO for EIF2S3)"}
+  caveats:
+    - {kind: quarantined, id: perk_arm, tests: [G12, E09], note: "targets the PERK-arm handle slow.K_att: quarantined with the PERK arm by the handle rule of SPEC 9.6 (every gene whose effects target the module's handles) until G12 passes"}
   alleles:
     - id: EIF2S3_red
       class: hypomorph

@@ -69,6 +69,12 @@ class ParamEffect:
         if not self.gsd >= 1.0:
             raise ValueError(f"effect on {self.param}: gsd must be >= 1, got {self.gsd}")
 
+    @property
+    def is_neutral(self) -> bool:
+        """True for an effect that changes nothing: a ``scale`` of exactly 1 or a ``shift`` of exactly 0. A
+        ``set`` effect is never neutral (it replaces whatever the background holds)."""
+        return (self.kind == "scale" and self.value == 1.0) or (self.kind == "shift" and self.value == 0.0)
+
 
 @dataclass(frozen=True)
 class ScreenLocus:
@@ -115,6 +121,14 @@ class ScreenLocus:
     def params(self) -> tuple[str, ...]:
         """Sorted names of the parameters this locus acts on."""
         return tuple(sorted({e.param for e in self.effects}))
+
+    @property
+    def active_params(self) -> tuple[str, ...]:
+        """Sorted names of the parameters this locus actually changes at its zygosity state: :attr:`params`
+        without the neutral effects (a ``scale`` of exactly 1, a ``shift`` of exactly 0). The catalog states such
+        effects where only the other zygosity acts ("x1 ; x0.8" in SPEC 6.6), and sham alleles consist of them. A
+        neutral median stays neutral under effect-size sampling (SPEC 6.5)."""
+        return tuple(sorted({e.param for e in self.effects if not e.is_neutral}))
 
     @property
     def is_control(self) -> bool:
@@ -207,11 +221,15 @@ def genotype_id(loci: Iterable[ScreenLocus]) -> str:
 
 
 def shared_params(loci: Sequence[ScreenLocus]) -> tuple[str, ...]:
-    """Parameters targeted by at least two loci of the set: such a set is a dose-response combination on those
-    parameters, not genetic epistasis (SPEC 6.4, 7.6)."""
+    """Parameters changed by at least two loci of the set: such a set is a dose-response combination on those
+    parameters, not genetic epistasis (SPEC 6.4, 7.6).
+
+    Only non-neutral effects count (:attr:`ScreenLocus.active_params`), as in ``genes.compose``
+    (``ComposeReport.n_shared``): a locus whose effect on the parameter is a multiplier of exactly 1 at its
+    zygosity (a heterozygote whose homozygote alone acts, a sham allele) does not share the parameter."""
     seen: dict[str, int] = {}
     for locus in loci:
-        for name in locus.params:
+        for name in locus.active_params:
             seen[name] = seen.get(name, 0) + 1
     return tuple(sorted(name for name, count in seen.items() if count > 1))
 

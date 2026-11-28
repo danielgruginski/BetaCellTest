@@ -18,7 +18,8 @@ import hashlib
 import re
 from dataclasses import dataclass
 from importlib import resources
-from typing import Any, Iterable, Iterator, Mapping, Sequence
+from types import MappingProxyType
+from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 import numpy as np
 import yaml
@@ -498,21 +499,23 @@ class ParamSet:
     use :meth:`clip`, :meth:`out_of_bounds` and :meth:`extrapolated` where SPEC 6.4 asks for flags.
     """
 
-    __slots__ = ("_registry", "_cols", "_n", "_views")
+    __slots__ = ("_registry", "_cols", "_n", "_views", "_memo")
 
     def __init__(self, registry: ParamRegistry, columns: dict[str, np.ndarray], n: int) -> None:
         self._registry = registry
         self._cols = columns            # name -> float64 (1, 1) or (n, 1), read-only
         self._n = int(n)
         self._views: dict[str, np.ndarray] = {}
+        self._memo: dict[str, Any] = {}
 
-    # ---- pickling (worker processes): drop the view cache
+    # ---- pickling (worker processes): drop the caches
     def __getstate__(self):
         return (self._registry, self._cols, self._n)
 
     def __setstate__(self, state) -> None:
         self._registry, self._cols, self._n = state
         self._views = {}
+        self._memo = {}
         for col in self._cols.values():
             col.setflags(write=False)
 
@@ -552,6 +555,23 @@ class ParamSet:
 
     def __repr__(self) -> str:
         return f"ParamSet(profile={self.profile!r}, n={self._n}, varying={len(self.varying())})"
+
+    @property
+    def columns(self) -> Mapping[str, np.ndarray]:
+        """Read-only mapping ``name -> stored column`` for hot paths: ``(1, 1)`` for a value shared by all rows,
+        ``(N, 1)`` otherwise. Same values as ``p[name]``; a shared column enters numpy arithmetic as a scalar
+        operand instead of ``N`` identical values (bitwise the same results, less work)."""
+        return MappingProxyType(self._cols)
+
+    def memo(self, key: str, factory: Callable[[], Any]) -> Any:
+        """A value derived from this set, computed once: ``factory()`` on first use of ``key``, the stored
+        value afterwards. Sound because a ``ParamSet`` is immutable; equation modules use it for quantities
+        that depend on parameters only. The memo is not pickled."""
+        try:
+            return self._memo[key]
+        except KeyError:
+            value = self._memo[key] = factory()
+            return value
 
     def scalar(self, name: str) -> float:
         """Value of ``name`` as a Python float; raises if it differs between rows (use for ``num.*`` settings)."""

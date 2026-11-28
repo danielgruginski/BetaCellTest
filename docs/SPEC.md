@@ -1650,6 +1650,44 @@ CLI: `betacell params show|provenance`, `catalog lint|show GENE`, `fast dose-res
 (exit code 1 on a hard failure), `calibrate`, `ensemble build`, `screen run|resume|run-chunk|status`, `epistasis RUN`,
 `audit RUN`, `report RUN`.
 
+### 8.4.1 Integration notes (additions made when the layers were wired together; none changes an equation)
+- **`Reference.wt`**: `calibrate_reference` stores the wild-type parameter rows it was given. Everything defined
+  "against the same member's wild type" (5.1 losses, 5.4 classes, the `gamma` clamp of 7.7) takes the wild type from
+  there: `evaluate` simulates it in the same batch, once per distinct row, in the row's own environment and numerics
+  (`engine.reference.wild_type_rows` copies the parameters of role `environment` and `numeric` from the row).
+- **`K`** defaults to the class count of the `Reference` in `simulate`, `critical_margins` and `evaluate` (a
+  different explicit `K` raises); `calibrate_reference(p, K = 3)` keeps the API default of 4.8.
+- **`step(..., clamps=())`** and `engine.kernel.StepPlan` (the per-run form of `step`); `simulate(record_every_d =
+  None)` reads `num.record_every_d`. Records carry the END time of their step (first step, every interval, last
+  step) and hold the state after the step with the glucose and environment of the step.
+- **Environment of an evaluation**: the scenario table, except that an environment parameter of the row that
+  differs from its registry default replaces the scenario's value (`env.E`, `env.FFA`, `env.S_target`,
+  `env.ffa_mode`; `num.horizon_y` for the horizon). Environment pseudo-loci (6.7, 7.1) therefore are ordinary
+  parameter rows: `OB` = `env.ffa_mode` 2 (the demand ladder becomes scenario `OB`, `M11_ob`), an `IMM` level =
+  `env.E = 2^level` under the demand ladder. `PX50` is an event, not a parameter row, and is not served as a locus.
+  `DEM`, `OB`, `IMM`, `STD` exist for the human profile only: `evaluate` raises for the mouse profile.
+- **`M_imm`** is the midpoint of the first failing `IMM` ladder bracket (no bisection, 7.2): -4.5 for the wild type.
+- **Bisection**: a midpoint asked for by both events is simulated once; jobs of up to 4096 tree points simulate
+  the whole bisection tree as one batch. Both are bitwise neutral.
+- **`solve_glucose(stack_fd=True)`** evaluates the two points of each finite-difference slope in one call (used
+  by the kernel up to 4096 cells per batch); `ParamSet.columns` / `ParamSet.memo` serve hot paths (Tier R keeps
+  its parameter-only stage terms per parameter set). Bitwise neutral.
+- **N04**: the reference is a fixed point of the kernel to the last bit (not to 5.7e-13), so the explicit-gamma
+  instability needs a seed; the test starts with `init.B0 = 1 + 1e-9`.
+- **Registry additions**: `num.newton_slope_min` (1e-12), `num.tierF_G_basal` (3 mM), `num.tierF_burst_gap_s` (3 s).
+- **5.4 order of rules** (the table is neither exclusive nor exhaustive; first match wins): `dx11` at `STD` ->
+  `cell_loss` / `secretory_failure`; `L_death >= 0.5` at the horizon -> `cell_loss`; `hypo` -> `hyperinsulinism`;
+  `set_point`; `dx7` without `dx11` -> `cell_loss` if `L_death >= 0.2` at the horizon else `secretory_failure`;
+  then `reduced_margin`, `immune_only` (`M_imm < M_imm,wt - 0.25`), `normal`.
+- **7.6 / B.5**: the class counts printed in B.5 correspond to a class threshold of 0.25 (the relevance floor);
+  with `tau = 0.15` the same data give 2146 / 68 / 34 / 21. `screen/epistasis.py` uses `cfg.tau`.
+- **4.1 / 6.6**: the `g_Kbg` x3.6 cap of the active fraction is 0.877 asymptotically (the "0.88" of 4.1) and 0.874
+  at 20 mM (the "0.87" of 6.6).
+- **(R1)** is two fixed-point passes, not a converged solve: for `fast.V_glut` far below its default
+  (`SLC2A2_lof` hom, x0.05) they overestimate intracellular glucose and understate the lesion. Kept because every
+  regression value was produced with it; a converged transporter balance is a candidate change for a later
+  `EQUATIONS_VERSION`.
+
 ### 8.5 Reproducibility
 One TOML config per run, parsed into frozen dataclasses; its SHA-256 prefixes the run id. `manifest.json` (7.9).
 Results never depend on wall clock, worker count, chunk order or batch composition (tests N07, N08). Golden files

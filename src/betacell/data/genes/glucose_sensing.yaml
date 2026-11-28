@@ -38,10 +38,10 @@
         - param: fast.v_GK
           kind: scale
           het: {median: 0.7, gsd: 1.15}
-          hom: {median: 0.05, gsd: 1.15}
+          hom: {median: 0.05, gsd: 1.5}
           sign_flip_prob: 0.0
           calibrated_by: [G01]
-          provenance: {tag: CAL, ref: "G01", note: "het 0.70 is the calibrated anchor (not the additive 0.5): 6.82 mM stable (RUN-V); hom 0.05 is an assumed prior (G03 is hold-out)"}
+          provenance: {tag: CAL, ref: "G01", note: "het 0.70 is the calibrated anchor (not the additive 0.5): 6.82 mM stable (RUN-V); hom 0.05 is an assumed prior (G03 is hold-out), so it carries the ASSUMED floor gsd 1.5 of loader rule 3, not the 1.15 of the anchored het value"}
     - id: GCK_gof
       class: GoF
       screen: false

@@ -49,6 +49,7 @@ The right-hand side is scalar ``math`` code on Python floats (numpy scalars are 
 from __future__ import annotations
 
 import math
+import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
@@ -59,7 +60,7 @@ from scipy.integrate import LSODA
 
 from ..params import ParamSet
 from ..units import MS_PER_MIN, MS_PER_S, S_PER_MIN
-from .protocols import BASAL_GLUCOSE_MM, Clamp, Protocol, Segment
+from .protocols import Clamp, Protocol, Segment
 
 __all__ = ["STATE_NAMES", "PARAM_NAMES", "FRONT_END_NAMES", "SECRETION_SETS", "TierFError", "TierFResult",
            "initial_state", "tier_f_constants", "nucleotides", "katp_open_fraction", "iom17_rhs", "algebraic",
@@ -404,6 +405,7 @@ class TierFResult:
     V_active: float
     G_steady_max: float
     stats: dict[str, int]
+    burst_gap_s: float = 3.0    #: ``num.tierF_burst_gap_s`` of the run (default of :func:`summarize`)
 
     def __getitem__(self, name: str) -> np.ndarray:
         """Trace ``(T,)`` of one state by name."""
@@ -517,7 +519,8 @@ def simulate_tier_f(pF: ParamSet, protocol: Protocol, *, secretion: str = "publi
     return TierFResult(t_ms=t_ms, y=traj, names=STATE_NAMES, protocol=protocol, secretion=secretion,
                        constants=tuple(constants), slices=tuple(slices), y_final=np.array(y),
                        V_active=_scalar(pF, "num.tierF_V_active"),
-                       G_steady_max=_scalar(pF, "num.tierF_G_steady_max"), stats=stats)
+                       G_steady_max=_scalar(pF, "num.tierF_G_steady_max"), stats=stats,
+                       burst_gap_s=_scalar(pF, "num.tierF_burst_gap_s"))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -540,7 +543,7 @@ def _burst_starts(t: np.ndarray, active: np.ndarray, gap_ms: float) -> tuple[np.
 
 
 def summarize(res: TierFResult, window_min: tuple[float, float], *, whole_periods: bool = False,
-              burst_gap_s: float = 3.0) -> dict[str, float]:
+              burst_gap_s: float | None = None) -> dict[str, float]:
     """Time averages of a Tier F run over ``window_min = (from, to)`` minutes of protocol time (SPEC 4.2).
 
     Averages use the trapezoid rule on the solver's own time points inside the window. Keys:
@@ -553,7 +556,7 @@ def summarize(res: TierFResult, window_min: tuple[float, float], *, whole_period
       state, SPEC 4.2); ``F6P_start``, ``F6P_end`` (uM; F6P has no steady state above 13 mM);
     * ``ISR`` mean of ``ISR_F = 60 * 9 * u3 * NR`` (the file's output);
     * ``n_bursts`` bursts starting in the window (activity resuming after a silent gap longer than
-      ``burst_gap_s``), ``period_s`` median interval between burst starts (NaN with fewer than three);
+      ``burst_gap_s``, default ``num.tierF_burst_gap_s`` of the run), ``period_s`` median interval between burst starts (NaN with fewer than three);
     * ``min_state`` smallest value of any non-voltage state; ``t_from_min``, ``t_to_min`` first and last point used.
 
     ``whole_periods`` trims the window to an integer number of burst periods (first to last burst start) when it
@@ -562,7 +565,7 @@ def summarize(res: TierFResult, window_min: tuple[float, float], *, whole_period
     t0, t1 = (float(v) * MS_PER_MIN for v in window_min)
     t_all = res.t_ms
     start, stop = int(np.searchsorted(t_all, t0, side="left")), int(np.searchsorted(t_all, t1, side="right"))
-    gap_ms = float(burst_gap_s) * MS_PER_S
+    gap_ms = float(res.burst_gap_s if burst_gap_s is None else burst_gap_s) * MS_PER_S
     if whole_periods:
         starts, _ = _burst_starts(t_all[start:stop], res["V"][start:stop] > res.V_active, gap_ms)
         if starts.size >= 2:
@@ -641,13 +644,14 @@ def _level_summary(args: tuple) -> dict[str, float]:
 
 def dose_response(pF: ParamSet, glucose_mM: Sequence[float], *, secretion: str = "published",
                   mods: Mapping[str, float] | None = None, clamps: Sequence[Clamp] = (),
-                  basal_mM: float = BASAL_GLUCOSE_MM, equil_min: float | None = None,
+                  basal_mM: float | None = None, equil_min: float | None = None,
                   level_min: float | None = None, window_min: float | None = None, workers: int = 1,
                   rtol: float | None = None, atol: float | None = None,
                   max_step_ms: float | None = None) -> list[dict[str, float]]:
     """Steady read-outs at each glucose level with the protocol of SPEC 4.2 / Appendix B.
 
-    The cell is equilibrated once for ``equil_min`` (``num.tierF_equil_min``, 60) minutes at ``basal_mM`` from the
+    The cell is equilibrated once for ``equil_min`` (``num.tierF_equil_min``, 60) minutes at ``basal_mM``
+    (``num.tierF_G_basal``, 3 mM) from the
     file's initial conditions; every level is then simulated **independently from that equilibrated state** for
     ``level_min`` (``num.tierF_level_min``, 80) minutes and averaged over its last ``window_min``
     (``num.tierF_window_min``, 30) minutes. ``mods`` act throughout, ``clamps`` (drugs) only at the levels.
@@ -664,13 +668,16 @@ def dose_response(pF: ParamSet, glucose_mM: Sequence[float], *, secretion: str =
                "max_step_ms": max_step_ms}
     y0 = None
     if equil > 0.0:
-        rest = Protocol((Segment(equil, basal_mM),), name=f"equilibration {basal_mM:g} mM")
+        basal = _scalar(pF, "num.tierF_G_basal") if basal_mM is None else float(basal_mM)
+        rest = Protocol((Segment(equil, basal),), name=f"equilibration {basal:g} mM")
         y0 = tuple(simulate_tier_f(pF, rest, record_from_min=equil, **options).y_final.tolist())
     jobs = [(pF, float(g), tuple(clamps), y0, level, window, options) for g in glucose_mM]
     n_proc = min(int(workers), len(jobs), os.cpu_count() or 1)
     if n_proc <= 1:
         return [_level_summary(job) for job in jobs]
-    with ProcessPoolExecutor(max_workers=n_proc) as pool:
+    # spawn, as the screen runner does: forking a process that already runs threads (BLAS, a test runner) can
+    # deadlock the child; the levels are independent and the jobs are plain picklable tuples
+    with ProcessPoolExecutor(max_workers=n_proc, mp_context=multiprocessing.get_context("spawn")) as pool:
         return list(pool.map(_level_summary, jobs))
 
 

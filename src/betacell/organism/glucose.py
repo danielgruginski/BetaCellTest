@@ -244,14 +244,15 @@ def _bisect(insulin_fn: InsulinFn, inc: np.ndarray, loop: _Loop, R: np.ndarray, 
 
 def solve_glucose(insulin_fn: InsulinFn, p: ParamSet, S: ArrayLike, R: ArrayLike, G_init: ArrayLike | None = None,
                   *, inc: ArrayLike | None = None, method: str = "newton",
-                  restrict: RestrictFn | None = None) -> GlucoseSolution:
+                  restrict: RestrictFn | None = None, stack_fd: bool = False) -> GlucoseSolution:
     """Quasi-steady glucose at the daily operating points: the root of (O1)-(O2) (SPEC 4.4, 4.7 step 1).
 
     Parameters
     ----------
     insulin_fn : ``insulin_fn(G, inc) -> (I, aux)``, see :data:`InsulinFn` (build it with :func:`make_insulin_fn`).
     p : parameters; read: ``org.E_G0, S_I, k_ren, G_ren, s_ren, G_fast_ref`` and the solver settings
-        ``num.newton_iter, newton_fd, newton_dn, newton_up, newton_tol, bisect_iter, G_lo, G_hi, g_small``.
+        ``num.newton_iter, newton_fd, newton_dn, newton_up, newton_tol, newton_slope_min, bisect_iter, G_lo,
+        G_hi``.
     S : insulin-resistance fold ``S(t)``, scalar, ``(N,)`` or ``(N, 1)`` (``EnvNow.S``).
     R : glucose input at the operating points, ``(2, N)`` or ``(2, 1)`` mM/day (:func:`glucose_supply`).
     G_init : start value ``(2, N)``: the previous step's solution (warm start). Default: :func:`initial_glucose`
@@ -261,6 +262,10 @@ def solve_glucose(insulin_fn: InsulinFn, p: ParamSet, S: ArrayLike, R: ArrayLike
     method : ``"newton"`` (the kernel's solver) or ``"bisect"`` (bisection for every row; the reference of N06).
     restrict : optional ``restrict(rows) -> insulin_fn`` for a subset of trajectories. If given, the bisection
         fall-back evaluates only the rows that need it instead of the whole batch; results are identical.
+    stack_fd : evaluate the two points of each finite-difference slope in ONE call of ``insulin_fn``, with
+        glucose ``(2 J, N)`` (the points ``G`` then ``G + h``) and ``inc`` ``(2 J, 1)``. For an elementwise
+        ``insulin_fn`` (:func:`make_insulin_fn`) the result is identical; it halves the number of calls, which is
+        what a small batch pays for. Leave it off for an ``insulin_fn`` that assumes two operating points.
 
     Newton: ``num.newton_iter`` iterations for every row with slope from a relative step ``num.newton_fd``,
     updates clipped to ``[-newton_dn G, +newton_up G]`` and ``G`` kept in ``[G_lo, G_hi]``. Rows with
@@ -289,13 +294,19 @@ def solve_glucose(insulin_fn: InsulinFn, p: ParamSet, S: ArrayLike, R: ArrayLike
         G = _bisect(insulin_fn, inc, loop, R, shape, G_lo, G_hi, n_bisect)
         bad = np.zeros(shape, dtype=bool)
     else:
-        fd, slope_min = p.scalar("num.newton_fd"), p.scalar("num.g_small")
+        fd, slope_min = p.scalar("num.newton_fd"), p.scalar("num.newton_slope_min")
         down, up = p.scalar("num.newton_dn"), p.scalar("num.newton_up")
         G = np.clip(np.broadcast_to(G0, shape), G_lo, G_hi)
+        inc_both = np.concatenate([inc, inc])
         for _ in range(int(p.scalar("num.newton_iter"))):
-            f = loop.residual(G, _evaluate(insulin_fn, G, inc)[0], R)
             h = fd * G
-            f_h = loop.residual(G + h, _evaluate(insulin_fn, G + h, inc)[0], R)
+            if stack_fd:
+                I_both = _evaluate(insulin_fn, np.concatenate([G, G + h]), inc_both)[0]
+                f = loop.residual(G, I_both[:n_op], R)
+                f_h = loop.residual(G + h, I_both[n_op:], R)
+            else:
+                f = loop.residual(G, _evaluate(insulin_fn, G, inc)[0], R)
+                f_h = loop.residual(G + h, _evaluate(insulin_fn, G + h, inc)[0], R)
             dG = -f * h / np.maximum(f_h - f, slope_min)
             G_new = np.clip(G + np.clip(dG, -down * G, up * G), G_lo, G_hi)
             G = np.where(np.isfinite(G_new), G_new, G)      # a non-finite insulin never makes glucose non-finite

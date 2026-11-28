@@ -24,6 +24,8 @@ about the slow or organism layers.
 """
 from __future__ import annotations
 
+from typing import NamedTuple
+
 import numpy as np
 from numpy.typing import ArrayLike
 
@@ -56,25 +58,48 @@ def softplus(x: ArrayLike, s: ArrayLike) -> np.ndarray:
 # ---------------------------------------------------------------------------------------------------------------------
 # parameter access on the hot path
 # ---------------------------------------------------------------------------------------------------------------------
-class _SharedColumns:
-    """View of a :class:`ParamSet` for the hot path: a column stored once for all rows is handed out as ``(1, 1)``.
+class _SharedColumns(dict):
+    """The stored columns of a :class:`ParamSet` for the hot path (``ParamSet.columns`` as a plain dict): a column
+    shared by all rows is ``(1, 1)``, a per-row column ``(N, 1)``.
 
-    ``ParamSet.__getitem__`` returns such a column as a zero-stride ``(N, 1)`` broadcast view; arithmetic on it
-    loops over ``N`` identical values. Slicing one row off gives numpy a scalar operand instead: the same values
-    and bitwise the same results, in 10-25% less time per Tier R call at batches of a few thousand rows.
+    ``ParamSet.__getitem__`` returns a shared column as a zero-stride ``(N, 1)`` broadcast view; arithmetic on it
+    loops over ``N`` identical values. The stored ``(1, 1)`` column gives numpy a scalar operand instead: the same
+    values and bitwise the same results, in 10-25% less time per Tier R call at batches of a few thousand rows.
+    One instance is kept per parameter set (``ParamSet.memo``).
     """
 
-    __slots__ = ("_p",)
-
-    def __init__(self, p: ParamSet) -> None:
-        self._p = p
-
-    def __getitem__(self, name: str) -> np.ndarray:
-        col = self._p[name]
-        return col[:1] if col.strides[0] == 0 else col
+    __slots__ = ()
 
     def scalar(self, name: str) -> float:
-        return self._p.scalar(name)
+        """Value of a setting that is the same for every row (``ParamSet.scalar``)."""
+        col = self[name]
+        first = float(col[0, 0])
+        if col.shape[0] > 1 and not np.all(col == first):
+            raise ValueError(f"parameter {name!r} differs between rows; it has no scalar value")
+        return first
+
+
+class _Static(NamedTuple):
+    """Stage quantities of Tier R that depend on parameters only (not on glucose or the slow state); computed
+    once per parameter set with the same expressions the stages would use."""
+
+    passes: int             #: num.glut_passes
+    c_act: np.ndarray       #: cytosolic Ca of the active state c_a' (R6)
+    H_r: np.ndarray         #: hill(c_r, K_S, 2), SERCA drive when silent (R6)
+    H_act: np.ndarray       #: hill(c_a', K_S, 2), SERCA drive when active (R6)
+    cK_r: np.ndarray        #: c_r/(c_r + K_p), priming Ca dependence when silent (R9)
+    cK_act: np.ndarray      #: c_a'/(c_a' + K_p), when active (R9)
+    kf_r: np.ndarray        #: kfus(cmd_r), fusion rate when silent (R9)
+    kf_act: np.ndarray      #: kfus(cmd_a'), when active (R9)
+
+
+def _static(p: _SharedColumns) -> _Static:
+    c_r, g_Ca, K_S, K_p, cmd_r = p["fast.c_r"], p["fast.g_Ca"], p["fast.K_S"], p["fast.K_p"], p["fast.cmd_r"]
+    c_act = c_r + (p["fast.c_a"] - c_r) * g_Ca * np.power(p["fast.g_Kv"], -p["fast.e_Kv"])
+    cmd_act = cmd_r + (p["fast.cmd_a"] - cmd_r) * g_Ca
+    return _Static(passes=int(p.scalar("num.glut_passes")), c_act=c_act, H_r=hill(c_r, K_S, 2.0),
+                   H_act=hill(c_act, K_S, 2.0), cK_r=c_r / (c_r + K_p), cK_act=c_act / (c_act + K_p),
+                   kf_r=kfus(cmd_r, p), kf_act=kfus(cmd_act, p))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -115,17 +140,20 @@ def gk_flux(G_i: ArrayLike, p: ParamColumns) -> np.ndarray:
             + p["fast.v_HK"] * G_i / (p["fast.K_HK"] + G_i))
 
 
-def intracellular_glucose(G: ArrayLike, p: ParamColumns) -> np.ndarray:
+def intracellular_glucose(G: ArrayLike, p: ParamColumns, passes: int | None = None) -> np.ndarray:
     """(R1) Intracellular glucose ``G_i`` (mM) from ``num.glut_passes`` fixed-point passes starting at ``G_i = G``.
 
     ``a = clip(G/(K_glut + G) - J(G_i)/V_glut, 0, glut_a_max)``; ``G_i = K_glut a/(1 - a)``: facilitated transport
-    in balance with phosphorylation.
+    in balance with phosphorylation. The passes are not iterated to convergence: for ``V_glut`` far below its
+    default (transport no longer far above phosphorylation, e.g. ``V_glut`` x0.05) two passes overestimate
+    ``G_i`` and understate the lesion; this is the specified map, kept because the regression values of the SPEC
+    were produced with it.
     """
     G = np.asarray(G, dtype=np.float64)
     K_glut = p["fast.K_glut"]
     occupancy = G / (K_glut + G)
     G_i = G
-    for _ in range(int(p.scalar("num.glut_passes"))):
+    for _ in range(int(p.scalar("num.glut_passes")) if passes is None else passes):
         a = np.clip(occupancy - gk_flux(G_i, p) / p["fast.V_glut"], 0.0, p["num.glut_a_max"])
         G_i = K_glut * a / (1.0 - a)
     return G_i
@@ -197,10 +225,12 @@ def tier_r(G: ArrayLike, p: ParamSet, mods: FastMods, inc: ArrayLike, ref: Refer
     G = np.asarray(G, dtype=np.float64)
     inc = np.asarray(inc, dtype=np.float64)
     n_rows = p.n
-    p = _SharedColumns(p)
+    source = p
+    p = source.memo("fast.reduced.columns", lambda: _SharedColumns(source.columns))
+    static: _Static = source.memo("fast.reduced.static", lambda: _static(p))
 
     # (R1)-(R2) transport and glucokinase flux
-    J = gk_flux(intracellular_glucose(G, p), p)
+    J = gk_flux(intracellular_glucose(G, p, static.passes), p)
 
     # (R3) metabolic signal: oxidative flux, shifted by the adaptation
     J_raw = J * m_ox
@@ -215,14 +245,10 @@ def tier_r(G: ArrayLike, p: ParamSet, mods: FastMods, inc: ArrayLike, ref: Refer
     silent = 1.0 - PF
 
     # (R6) two-state (silent / active) Ca averages; less repolarising K conductance gives more Ca per active time
-    c_r, g_Ca = p["fast.c_r"], p["fast.g_Ca"]
-    c_act = c_r + (p["fast.c_a"] - c_r) * g_Ca * np.power(p["fast.g_Kv"], -p["fast.e_Kv"])
+    c_r, g_Ca, c_act = p["fast.c_r"], p["fast.g_Ca"], static.c_act
     c = c_r + (c_act - c_r) * PF
-    K_S = p["fast.K_S"]
-    H = silent * hill(c_r, K_S, 2.0) + PF * hill(c_act, K_S, 2.0)
+    H = silent * static.H_r + PF * static.H_act
     c_er = c + p["fast.cer_max"] * p["fast.serca"] * s_ER * H / p["fast.leak"]
-    cmd_r = p["fast.cmd_r"]
-    cmd_act = cmd_r + (p["fast.cmd_a"] - cmd_r) * g_Ca
 
     # (R7) amplification: incretin and Gi tone act only through cAMP
     camp = np.maximum(1.0 + p["fast.a_inc"] * inc - p["fast.gi_tone"], p["fast.camp_min"])
@@ -236,10 +262,9 @@ def tier_r(G: ArrayLike, p: ParamSet, mods: FastMods, inc: ArrayLike, ref: Refer
     r3 = (p["fast.r3b"] + p["fast.r30"] * (amp * trig + p["fast.tau_r"] * silent)) * avail * exo
 
     # (R9) release probability from the two slow Chen pools
-    K_p = p["fast.K_p"]
-    cK = silent * c_r / (c_r + K_p) + PF * c_act / (c_act + K_p)
+    cK = silent * static.cK_r + PF * static.cK_act
     r2 = p["fast.r20"] * exo * p["fast.prime"] * cK
-    k_f = silent * kfus(cmd_r, p) + PF * kfus(cmd_act, p)
+    k_f = silent * static.kf_r + PF * static.kf_act
     eta = release_fraction(r2, k_f, p)
 
     # (R10) secretion: granule flux (workload) and bioactive insulin (plasma)

@@ -729,6 +729,8 @@
    provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 4"}, doc: "Floor of the insulin store C"}
 - {name: num.g_small, default: 1.0e-12, unit: "1", bounds: fixed, role: numeric,
    provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 4"}, doc: "Below |g dt| = g_small the growth integral phi = expm1(dt g)/g is replaced by dt"}
+- {name: num.newton_slope_min, default: 1.0e-12, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.7 step 1"}, doc: "Floor of the finite-difference slope in the Newton step of the organism solve (mM/day per mM)"}
 - {name: num.B_extinct, default: 1.0e-9, unit: rel, bounds: fixed, role: numeric,
    provenance: {tag: ASSUMED, ref: "SPEC B.6"}, doc: "Cell number below which a class is reported as extinct (reporting only)"}
 - {name: num.exp_clip, default: 50.0, unit: "1", bounds: fixed, role: numeric,
@@ -769,6 +771,10 @@
    provenance: {tag: CALIBRATED, ref: "F6P runaway", note: "Tier F has no steady state above 13 mM: staircases, the audit and the flux identity stop there (SPEC 4.2 point 3)"}, doc: "Highest glucose at which Tier F is used as a steady-state reference"}
 - {name: num.tierF_step_max_min, default: 40.0, unit: min, bounds: fixed, role: numeric,
    provenance: {tag: CALIBRATED, ref: "F6P runaway", note: "protocols at 16.7 mM (F17, F20, F25) are limited to 40 min after the step (SPEC 4.2 point 3)"}, doc: "Longest Tier F simulation after a step above tierF_G_steady_max"}
+- {name: num.tierF_G_basal, default: 3.0, unit: mM, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.2: equilibrate 60 simulated minutes at 3 mM"}, doc: "Glucose of the Tier F equilibration segment"}
+- {name: num.tierF_burst_gap_s, default: 3.0, unit: s, bounds: fixed, role: numeric,
+   provenance: {tag: RUN-V, ref: "Appendix B (Tier F table)", note: "burst definition of the validation prototype"}, doc: "A Tier F burst starts when activity resumes after a silent gap longer than this"}
 - {name: num.hours_rtol, default: 1.0e-6, unit: "1", bounds: [1.0e-12, 1.0e-3], role: numeric,
    provenance: {tag: ASSUMED, ref: "SPEC 4.3.6, B.2"}, doc: "LSODA relative tolerance of hours mode"}
 - {name: num.hours_atol, default: 1.0e-9, unit: "1", bounds: [1.0e-15, 1.0e-6], role: numeric,

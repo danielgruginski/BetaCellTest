@@ -757,7 +757,7 @@ targets:
     provenance: {tag: ASSUMED, ref: "tolerance of SPEC 9.2", note: "underlying fact SNIPPET at best"}
     status: {result: n/r, run: RUN-V, source: "B.3", measured: ""}
     checks:
-      - {metric: V_mean_mV, lo: -45, hi: -25, units: mV}
+      - {metric: V_mean_mV, lo: -45, hi: -25, units: mV, doc: "measured with the production Tier F (unit U2, not a recorded status): -19.5 mV with K_o = 30, and cytosolic Ca grows without bound (Ca entry exceeds the maximal PMCA rate); the published set is expected to fail this window - whether to register it as an expected failure like F08F / F09F is a spec-owner decision"}
       - {metric: Ca_over_basal, gt: 1, units: fold, doc: "mean Ca with KCl / mean Ca at 3 mM before"}
       - {metric: secretion_late_over_peak, lo: 0, lt: 1, units: "1", doc: "ISR_F at the end of the KCl period / its peak (decaying secretion)"}
 

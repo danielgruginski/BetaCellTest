@@ -573,6 +573,24 @@ def test_direction_of_gene_handles(p, name, readout, sign):
         assert sign * (values[1] - values[0]) > 0.0, (name, readout, G, values)
 
 
+def test_exo_scales_supply_and_priming_prime_only_priming(p):
+    """(R8)-(R9): the fusion machinery ``fast.exo`` multiplies BOTH the granule supply ``r3`` and the priming rate
+    ``r2``; ``fast.prime`` only ``r2``. At equal factors the two give the same released fraction ``eta``, and the
+    granule flux of the ``exo`` variant is the factor times that of the ``prime`` variant (a mutation that drops
+    ``exo`` from (R8) keeps the sign of the effect and is caught only here)."""
+    ref = wild_type_ref(p)
+    for G in (3.0, 7.0, 16.7):
+        base = one(G, p, ref)
+        for factor in (0.5, 0.8, 1.5):
+            exo = one(G, p.scale({"fast.exo": factor}), ref)
+            prime = one(G, p.scale({"fast.prime": factor}), ref)
+            assert exo["eta"] == pytest.approx(prime["eta"], rel=1e-12) and exo["eta"] != base["eta"]
+            assert exo["GF"] == pytest.approx(factor * prime["GF"], rel=1e-12)
+            assert exo["ISR"] == pytest.approx(factor * prime["ISR"], rel=1e-12)
+            for name in ("J", "o", "PF", "c", "c_er", "amp", "Tr"):          # nothing upstream of exocytosis moves
+                assert exo[name] == base[name] == prime[name], (name, G, factor)
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # contract: shapes, purity, batch independence, imports, cost
 # ---------------------------------------------------------------------------------------------------------------------

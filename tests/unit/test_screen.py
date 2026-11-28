@@ -101,6 +101,55 @@ def test_zygosity_states_are_mutually_exclusive_states_of_one_allele():
     assert sum(1 for _ in space.enumerate_sets(states, 2)) == 2          # never het with hom of the same allele
 
 
+def test_shared_params_count_only_effects_that_change_the_parameter():
+    """SPEC 6.4 / 7.6: a set is a dose-response combination on a parameter only if two loci CHANGE it. A neutral
+    effect (multiplier exactly 1 at this zygosity, as the catalog states for alleles whose homozygote alone acts,
+    and as sham alleles are built) shares nothing."""
+    gck = locus("GCK", "fast.v_GK", 0.7)
+    pdx1 = ScreenLocus("PDX1", "PDX1_lof", "het", effects=(ParamEffect("fast.v_GK", "scale", 0.9),
+                                                            ParamEffect("slow.f_ins", "scale", 0.8)))
+    trmt = ScreenLocus("TRMT10A", "TRMT10A_lof", "het", effects=(ParamEffect("slow.f_mis", "scale", 1.1),
+                                                                  ParamEffect("slow.f_ins", "scale", 1.0)),
+                       alt_effects=(ParamEffect("slow.f_mis", "scale", 1.5), ParamEffect("slow.f_ins", "scale", 0.8)))
+    sham = ScreenLocus("SHAM1", "SHAM1_null", "het", effects=(ParamEffect("fast.v_GK", "scale", 1.0),), kind="sham")
+    tone = locus("MTNR1B", "fast.gi_tone", 0.05, kind="shift")
+    no_tone = locus("ADRA2A", "fast.gi_tone", 0.0, kind="shift")
+    setter = locus("INS", "slow.f_ins", 1.0, kind="set")
+    assert ParamEffect("slow.f_ins", "scale", 1.0).is_neutral and ParamEffect("fast.gi_tone", "shift", 0.0).is_neutral
+    assert not ParamEffect("slow.f_ins", "set", 1.0).is_neutral and not ParamEffect("slow.f_ins", "scale", 0.999).is_neutral
+    assert trmt.params == ("slow.f_ins", "slow.f_mis") and trmt.active_params == ("slow.f_mis",)
+    assert sham.params == ("fast.v_GK",) and sham.active_params == ()
+    assert space.shared_params((gck, pdx1)) == ("fast.v_GK",)
+    assert space.shared_params((pdx1, trmt)) == ()                 # TRMT10A het leaves slow.f_ins alone ...
+    assert space.shared_params((pdx1, trmt.other_state())) == ("slow.f_ins",)      # ... its homozygote does not
+    assert space.shared_params((gck, sham)) == () and space.shared_params((tone, no_tone)) == ()
+    assert space.shared_params((pdx1, setter)) == ("slow.f_ins",)  # a set effect always acts
+    assert space.shared_params((gck, pdx1, trmt, sham)) == ("fast.v_GK",)
+
+
+def test_dose_response_flags_of_the_core_panel_agree_with_the_gene_layer(tmp_path):
+    """The screen's same-parameter flag and ``genes.compose`` (``ComposeReport.n_shared`` plus the complex-minimum
+    pairs) name the same core pairs: 135 of 3078 (15 more were flagged while neutral effects were counted)."""
+    from betacell.genes.catalog import load_catalog
+    from betacell.genes.compose import compose
+
+    registry = ParamRegistry.load("human", calibrated=False)
+    catalog = load_catalog(registry=registry)
+    core = runner.CatalogBackend(catalog, "core", ToyEvaluator()).loci(make_cfg(tmp_path))
+    pairs = list(space.enumerate_sets(core, 2))
+    flagged = np.array([bool(space.shared_params(pair)) for pair in pairs])
+    _, report = compose(registry.defaults(), [a.source.genotype.combine(b.source.genotype) for a, b in pairs], catalog)
+    np.testing.assert_array_equal(flagged, (report.n_shared > 0) | (report.n_complex_min > 0))
+    assert len(pairs) == 3078 and int(flagged.sum()) == 135
+    by_id = {l.id: l for l in core}
+    assert space.shared_params((by_id["TRMT10A_lof@het"], by_id["INS_null@het"])) == ()
+    assert space.shared_params((by_id["EIF2AK3_lof@het"], by_id["CDK4_lof@het"])) == ()
+    assert space.shared_params((by_id["KCNJ11_lof@het"], by_id["ABCC8_lof@het"])) == ("fast.gbar_KATP",)
+    # start-value (developmental) loci of the core panel: the ones that change init.B0 at their screen zygosity
+    assert {l.id for l in core if "init.B0" in l.active_params} == {"DYRK1A_het@het", "HNF1B_lof@het"}
+    assert {l.id for l in core if "init.B0" in l.params} >= {"EIF2AK3_lof@het", "CDK4_lof@het"}        # x1 as het
+
+
 def test_as_locus_adapts_a_duck_typed_catalog_locus():
     class Fake:
         id = allele = "GCK_lof"
@@ -1149,7 +1198,8 @@ def test_c01_sham_alleles_give_eps_exactly_zero(planted_run):
     assert len(sham) > 200 and set(sham["order"]) == {2, 3} and (sham["member_id"] >= 0).any()
     assert (sham["eps_M"].to_numpy() == 0.0).all()                       # exactly, pairs and triples, all members
     assert (sham["eps_F"].to_numpy() == 0.0).all()
-    assert set(sham["class"]) <= {"additive", "dose_response"}
+    assert set(sham["class"]) == {"additive"}            # a sham multiplier of 1 shares no parameter with anything
+    assert not genotypes.loc[genotypes["genotype_id"].isin(sham_sets), "shared_params"].map(len).any()
     evals = st.read("evals")
     wt = evals[evals["order"] == 0].drop_duplicates("member_id").set_index("member_id")
     single = evals[evals["genotype_id"].str.startswith("SHAM") & (evals["order"] == 1)]
@@ -1363,12 +1413,21 @@ def test_catalog_backend_runs_the_toy_kernel_on_catalog_loci(tmp_path):
     core = backend.loci(make_cfg(tmp_path))
     assert len(core) == 79 and len({l.gene for l in core}) == 77 and space.count_sets(core, 2) == 3078
     cfg = make_cfg(tmp_path, "catalog", panel="core", stages=["N", "E"], chunk_rows=500,
-                   loci=["KCNJ11_lof", "ABCC8_lof", "GCK_lof", "WFS1_lof", "BCL2L11_null"],
+                   loci=["KCNJ11_lof", "ABCC8_lof", "GCK_lof", "WFS1_lof", "BCL2L11_null", "DYRK1A_het", "EIF2AK3_lof",
+                         "TRMT10A_lof", "INS_null"],
                    ensemble={"n_members": 3})
     root = run_screen(cfg, workers=1, backend=backend)
     st = RunStore(root)
     genotypes = st.read("genotypes").set_index("genotype_id")
     assert "GCK:GCK_lof/+ | WFS1:WFS1_lof/+" in genotypes.index and genotypes.at["WT", "order"] == 0
+    # a start-value change (init.B0) is flagged developmental; a neutral x1 on init.B0 or slow.f_ins is neither
+    # developmental nor a shared parameter (EIF2AK3 het: B0 x1; TRMT10A het: f_ins x1 next to INS_null x0.75)
+    flags = genotypes["flags"]
+    assert "developmental" in flags["DYRK1A:DYRK1A_het/+"] and "developmental" in flags["DYRK1A:DYRK1A_het/+ | GCK:GCK_lof/+"]
+    assert "developmental" not in flags["EIF2AK3:EIF2AK3_lof/+"] and "developmental" not in flags["GCK:GCK_lof/+"]
+    assert genotypes.at["DYRK1A:DYRK1A_het/+ | EIF2AK3:EIF2AK3_lof/+", "shared_params"] == []
+    assert genotypes.at["INS:INS_null/+ | TRMT10A:TRMT10A_lof/+", "shared_params"] == []
+    assert "dose_response" not in flags["INS:INS_null/+ | TRMT10A:TRMT10A_lof/+"]
     # two subunits of the K(ATP) channel compose to the same vector and are simulated once (SPEC 7.5)
     plan = st.read_plan("N").set_index("genotype_id")
     assert plan.at["KCNJ11:KCNJ11_lof/+", "param_key"] == plan.at["ABCC8:ABCC8_lof/+", "param_key"]

@@ -26,15 +26,11 @@ from typing import Any, Mapping, Sequence
 from ..params import ParamSet
 from ..types import load_environments
 
-__all__ = ["CLAMP_KINDS", "BASAL_GLUCOSE_MM", "Clamp", "Segment", "Protocol", "constant", "step", "staircase",
+__all__ = ["CLAMP_KINDS", "Clamp", "Segment", "Protocol", "constant", "step", "staircase",
            "drug_clamp", "with_drug"]
 
 #: Clamp kinds understood by Tier F (the parameter kinds of ``types.EVENT_KINDS``).
 CLAMP_KINDS: tuple[str, ...] = ("set_param", "scale_param")
-
-#: Glucose of the equilibration segment, mM (SPEC 4.2: "equilibrate 60 simulated minutes at 3 mM"). A protocol
-#: setting, not a model constant; every builder takes it as an argument.
-BASAL_GLUCOSE_MM: float = 3.0
 
 _TIME_EPS_MIN = 1e-9   # two protocol times closer than this are the same time
 
@@ -223,11 +219,12 @@ def step(glucose_from_mM: float, glucose_to_mM: float, p: ParamSet, *, pre_min: 
 
 
 def staircase(levels_mM: Sequence[float], p: ParamSet, *, level_min: float | None = None,
-              equil_min: float | None = None, basal_mM: float = BASAL_GLUCOSE_MM,
+              equil_min: float | None = None, basal_mM: float | None = None,
               allow_unsteady: bool = False, name: str = "") -> Protocol:
     """Equilibrate at ``basal_mM``, then visit ``levels_mM`` consecutively, ``level_min`` minutes each.
 
-    Defaults: ``equil_min = num.tierF_equil_min`` (60), ``level_min = num.tierF_level_min`` (80). The audit
+    Defaults: ``basal_mM = num.tierF_G_basal`` (3 mM, SPEC 4.2), ``equil_min = num.tierF_equil_min`` (60),
+    ``level_min = num.tierF_level_min`` (80). The audit
     staircase of SPEC 7.8 is ``staircase(range(3, 14), p)``. Levels above ``num.tierF_G_steady_max`` raise unless
     ``allow_unsteady`` is set: the state carried into later levels would hold an F6P that grew without bound.
     """
@@ -240,7 +237,8 @@ def staircase(levels_mM: Sequence[float], p: ParamSet, *, level_min: float | Non
                          "pass allow_unsteady=True to build this staircase anyway")
     minutes = _minutes(level_min, p, "num.tierF_level_min")
     equil = _minutes(equil_min, p, "num.tierF_equil_min")
-    segments = [Segment(equil, basal_mM, label="equilibration")] if equil > 0.0 else []
+    basal = p.scalar("num.tierF_G_basal") if basal_mM is None else float(basal_mM)
+    segments = [Segment(equil, basal, label="equilibration")] if equil > 0.0 else []
     segments += [Segment(minutes, g, label=f"{g:g} mM") for g in levels]
     return Protocol(tuple(segments), name=name or f"staircase {levels[0]:g}..{levels[-1]:g} mM")
 

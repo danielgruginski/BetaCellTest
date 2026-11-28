@@ -9,8 +9,8 @@ ages and event times in years; cell number as fraction of the reference adult nu
 insulin-resistance fold.
 
 Additions to the SPEC 8.3 listing (all optional, with defaults, so code written from the SPEC still works):
-``Reference.Prime_ref`` (the regression constant of SPEC 4.6 step 7), ``StepOut.n_fallback``,
-``Environment.horizon_y`` and ``Environment.name``. ``SlowState.births`` is the bookkeeping state of Appendix B.1
+``Reference.Prime_ref`` (the regression constant of SPEC 4.6 step 7), ``Reference.wt`` (the wild-type parameter
+rows the constants were computed from), ``StepOut.n_fallback``, ``Environment.horizon_y`` and ``Environment.name``. ``SlowState.births`` is the bookkeeping state of Appendix B.1
 item 5.
 """
 from __future__ import annotations
@@ -237,6 +237,10 @@ class Reference:
     z: np.ndarray           #: class nodes  (K,)
     w: np.ndarray           #: class weights, sum 1  (K,)
     Prime_ref: np.ndarray | None = None     #: priming at reference (SPEC 4.6 step 7); regression value only  (N, 1)
+    #: Wild-type parameter rows of the members (the argument of ``calibrate_reference``), one row per Reference
+    #: row. The engine needs them for everything defined against "the same member's wild type" (SPEC 5.1, 5.4,
+    #: the ``gamma`` clamp of 7.7); None for references built by hand.
+    wt: ParamSet | None = None
 
     ROW_FIELDS = ("kappa_I", "J_th", "K_TJ", "J_set", "T_ref", "GF_ref", "c_ref", "phiCa_ref", "kap", "att_ref",
                   "CHOP_ref", "R_ref", "Jsyn_ref", "TX_ref", "ROS_ref", "Sec11_ref", "I_ref", "G_fed_ref", "O_ref")
@@ -246,7 +250,8 @@ class Reference:
         """Reference with the given constants broadcast to contract shapes and every other constant NaN.
 
         For unit tests and stubs that need only some constants (Tier R needs ``J_th`` and ``K_TJ``). ``z`` and
-        ``w`` default to :func:`class_nodes` of ``K``; ``rho_norm`` and ``Prime_ref`` accept scalars or arrays.
+        ``w`` default to :func:`class_nodes` of ``K``; ``rho_norm`` and ``Prime_ref`` accept scalars or arrays;
+        ``wt`` is a ``ParamSet`` of ``n`` rows (or one row, tiled).
         """
         z, w = class_nodes(K)
         z = np.asarray(values.pop("z", z), dtype=np.float64)
@@ -258,6 +263,11 @@ class Reference:
         if "Prime_ref" in values:
             out["Prime_ref"] = np.array(np.broadcast_to(
                 np.asarray(values.pop("Prime_ref"), dtype=np.float64).reshape(-1, 1), (n, 1)))
+        wt = values.pop("wt", None)
+        if wt is not None:
+            if wt.n not in (1, n):
+                raise ValueError(f"Reference.wt has {wt.n} rows for {n} reference rows")
+            out["wt"] = wt if wt.n == n else wt.tile(n)
         for name in cls.ROW_FIELDS:
             v = np.asarray(values.pop(name, np.nan), dtype=np.float64).reshape(-1, 1)
             out[name] = np.array(np.broadcast_to(v, (n, 1)))
@@ -281,6 +291,8 @@ class Reference:
             out[name] = getattr(self, name)[rows]
         if self.Prime_ref is not None:
             out["Prime_ref"] = self.Prime_ref[rows]
+        if self.wt is not None:
+            out["wt"] = self.wt.take(rows)
         return Reference(**out)
 
     def repeat(self, n: int) -> "Reference":
