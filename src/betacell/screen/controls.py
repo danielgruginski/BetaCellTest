@@ -31,7 +31,7 @@ DECOY_PREFIX: str = "num.decoy_"
 _DECOY_HET, _DECOY_HOM, _DECOY_GSD = 0.5, 0.25, 1.5     # a real, sampled change of a parameter nothing reads
 #: Columns of ``controls`` (SPEC 7.9): one row per check.
 CONTROL_COLUMNS: tuple[str, ...] = ("control", "check", "n", "n_violations", "value", "passed", "detail")
-_RESULT_COLUMNS = ("M7", "M11", "M_imm", "c7", "c11", "c_imm", "t_dx7", "t_dx11", "lnF", "G_fast_end")
+_RESULT_COLUMNS = ("M7", "M11", "M_imm", "c7", "c11", "c_imm", "t_dx7", "t_dx11", "lnF", "F_end", "G_fast_end")
 
 
 def sham_loci(registry: ParamRegistry, n: int = 5) -> list[ScreenLocus]:

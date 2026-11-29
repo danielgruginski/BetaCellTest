@@ -836,8 +836,10 @@ class TestScoreboardWithoutProtocols:
         assert isinstance(sb, Scoreboard) and sb.profiles == ("human",)
         assert len(sb) == len(targets.select(profile="human")) == 192
         assert sb.counts() == {"not implemented": 192}
-        assert sb.passed and sb.exit_code == 0 and sb.hard_failures() == ()
-        assert len(sb.hard_unverified()) == sum(1 for r in sb if r.target.is_hard)
+        # nothing was judged: no hard failure, but the gate is NOT passed (it used to read passed = True)
+        assert sb.hard_failures() == () and sb.gate == "unverified" and not sb.passed and sb.exit_code == 2
+        assert len(sb.hard_unverified()) == sum(1 for r in sb if r.target.is_hard) == 105
+        assert sb.hard_missing() == ()
         assert [r.target.key for r in sb] == [t.key for t in targets.select(profile="human")]
         assert all(r.value is None and not r.measured for r in sb)
 
@@ -857,6 +859,7 @@ class TestScoreboardWithoutProtocols:
         assert "* = moved from hold-out to calibration" in text
         assert "Rows: 192 | not implemented 192" in text and "Hard failures: none" in text
         assert "Hard and hard-q rows not judged in this run: 105" in text
+        assert "Screen gate (SPEC 9): UNVERIFIED" in text and "explicit override" in text
         assert "perk_arm - PERK arm" in text and "katp_lof_human_severity" in text and "9.8 not in [2, 6]" in text
         assert "ins_misfold_x_chop_mouse" not in text                         # mouse profile only
         assert "direction only: HNF1A_lof" in text and "calibrated severity: WFS1_lof" in text
@@ -876,7 +879,9 @@ class TestScoreboardWithoutProtocols:
         assert list(summary.index) == ["hard", "hard-q", "soft", "info"] and int(summary.to_numpy().sum()) == 192
         record = sb.to_dict()
         assert json.loads(json.dumps(record))["counts"] == {"not implemented": 192}
-        assert record["quarantine"] == ["katp_lof_human_severity", "perk_arm"] and record["passed"] is True
+        assert record["quarantine"] == ["katp_lof_human_severity", "perk_arm"]
+        assert record["passed"] is False and record["gate"] == "unverified" and record["hard_failures"] == []
+        assert record["n_hard_unverified"] == 105 and record["n_hard_missing"] == 0
         assert record["model_version"] == betacell.MODEL_VERSION and len(record["rows"]) == 192
         assert record["rows"][0]["key"] == "N01/any/software/registry_loads_both_profiles"
 
@@ -890,7 +895,12 @@ class TestScoreboardWithoutProtocols:
         assert {r.target.split for r in hold} == {"holdout"} and {r.target.tier for r in hold} == {"soft"}
         assert [r.target.id for r in run_validation("mouse", ids=["G12", "E09"], protocols=empty)] == ["G12", "E09"]
         nothing = run_validation("human", ids=["G12"], protocols=empty)          # G12 is a mouse test
-        assert len(nothing) == 0 and "Rows: 0" in str(nothing) and nothing.to_frame().empty and nothing.passed
+        assert len(nothing) == 0 and "Rows: 0" in str(nothing) and nothing.to_frame().empty
+        # an empty or filtered scoreboard has not passed: the hard rows of the profile are missing from it
+        assert not nothing.passed and nothing.gate == "unverified" and len(nothing.hard_missing()) == 105
+        soft = run_validation("human", tiers=("soft",), protocols=empty)
+        assert soft.hard_unverified() == () and len(soft.hard_missing()) == 105 and soft.gate == "unverified"
+        assert "left out by the run's filters: 105" in soft.to_text()
         for bad in ({"profile": "rat"}, {"split": ()}, {"split": ("test",)}, {"tiers": ("mandatory",)}):
             kwargs = {"profile": "human", "protocols": empty, **bad}
             with pytest.raises((ValueError, TargetsError)):
@@ -998,12 +1008,46 @@ class TestScoreboardWithProtocols:
         sb = run_validation("human", protocols=protocols)
         failed = {r.target.key for r in sb.hard_failures()}
         assert "O01/human/days/HOMA_B_pct" in failed and "S10/human/days/rho_per_day" in failed   # fail and error
-        assert not sb.passed and sb.exit_code == 1
+        assert not sb.passed and sb.gate == "fail" and sb.exit_code == 1
         text = sb.to_text()
+        assert "Screen gate (SPEC 9): FAIL" in text
         assert "HARD FAILURES (8; they block screens of this profile, SPEC 9):" in text
         assert "O01/human/days/HOMA_B_pct: fail 250 against [60, 200]" in text and "error (RuntimeError" in text
         assert sb.to_dict()["passed"] is False and "O01/human/days/HOMA_B_pct" in sb.to_dict()["hard_failures"]
         assert not any(r.target.key.startswith("O01") for r in sb.hard_unverified())
+
+    def test_gate_distinguishes_pass_fail_and_unverified(self, targets):
+        """SPEC 9 / 8.4.1: ``passed`` means every hard and hard-q row was judged and no hard row failed."""
+        hard = [t for t in targets.select(profile="human") if t.is_hard]
+        assert len(hard) == 105 and {t.tier for t in hard} == {"hard", "hard-q"}
+        meta = {"model_version": betacell.MODEL_VERSION, "calibrated": False}
+        board = lambda results: Scoreboard(results, profiles=("human",), all_targets=targets, meta=meta)
+        everything = board([runner.Result(t, "pass", 1.0) for t in hard])
+        assert everything.gate == "pass" and everything.passed and everything.exit_code == 0
+        assert everything.hard_unverified() == () and everything.hard_missing() == ()
+        assert "Screen gate (SPEC 9): PASS" in everything.to_text() and everything.to_dict()["gate"] == "pass"
+        # one hard row not judged, for each way of not being judged
+        for status in ("not implemented", "not run", "not measured"):
+            one_open = board([runner.Result(t, status if i == 0 else "pass", None if i == 0 else 1.0)
+                              for i, t in enumerate(hard)])
+            assert one_open.gate == "unverified" and not one_open.passed and one_open.exit_code == 2, status
+            assert [r.target.key for r in one_open.hard_unverified()] == [hard[0].key]
+        # one hard row left out of the scoreboard altogether
+        left_out = board([runner.Result(t, "pass", 1.0) for t in hard[1:]])
+        assert left_out.gate == "unverified" and [t.key for t in left_out.hard_missing()] == [hard[0].key]
+        # a failing or erroring hard row blocks, whatever else is unjudged; a failing hard-q row does not
+        tier_hard = next(i for i, t in enumerate(hard) if t.tier == "hard")
+        tier_q = next(i for i, t in enumerate(hard) if t.tier == "hard-q")
+        for status in ("fail", "error"):
+            failing = board([runner.Result(t, status if i == tier_hard else "pass", 1.0) for i, t in enumerate(hard)])
+            assert failing.gate == "fail" and not failing.passed and failing.exit_code == 1
+        quarantined = board([runner.Result(t, "fail" if i == tier_q else "pass", 1.0) for i, t in enumerate(hard)])
+        assert quarantined.gate == "pass" and quarantined.passed and hard[tier_q].quarantine
+        assert set(hard[tier_q].quarantine) <= quarantine(quarantined)
+        # soft and info rows never enter the gate
+        soft = [runner.Result(t, "fail", 0.0) for t in targets.select(profile="human", tiers=("soft",))]
+        assert board([runner.Result(t, "pass", 1.0) for t in hard] + soft).gate == "pass"
+        assert runner.GATES == ("pass", "fail", "unverified")
 
     def test_slow_protocols_run_on_request(self, protocols):
         sb = run_validation("human", protocols=protocols, ids=["S05"], include_slow=True)
@@ -1089,7 +1133,8 @@ class TestQuarantine:
         assert {"er_upr", "insulin_gene"} <= quarantine(sb)
         entry = {e.scope.id: e for e in quarantine_report(sb)}["er_upr"]
         assert entry.basis == "measured" and "G09 t_dx7_d: 80 not in [14, 42] (this run)" in entry.reason
-        assert sb.passed                                                      # hard-q failures do not block screens
+        assert sb.hard_failures() == () and sb.gate == "unverified"           # a hard-q failure does not block ...
+        assert not sb.passed                                                  # ... but most hard rows were not judged
         assert "er_upr - ER folding and UPR (whole module)" in sb.to_text()
 
     def test_error_and_missing_values_keep_the_quarantine(self):

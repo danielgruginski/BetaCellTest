@@ -735,10 +735,14 @@
    provenance: {tag: ASSUMED, ref: "SPEC B.6"}, doc: "Cell number below which a class is reported as extinct (reporting only)"}
 - {name: num.exp_clip, default: 50.0, unit: "1", bounds: fixed, role: numeric,
    provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R4)"}, doc: "The exponent of the K(ATP) logistic is clipped to [-exp_clip, exp_clip]"}
-- {name: num.glut_a_max, default: 0.999, unit: "1", bounds: fixed, role: numeric,
-   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R1)"}, doc: "Upper clip of the transporter occupancy a in (R1)"}
-- {name: num.glut_passes, default: 2.0, unit: count, bounds: fixed, role: numeric,
-   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R1)"}, doc: "Fixed-point passes of the transport stage (R1)"}
+- {name: num.glut_newton, default: 2.0, unit: count, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R1), 8.4.1"}, doc: "Newton steps of the transporter balance (R1) taken by every element"}
+- {name: num.glut_newton_extra, default: 4.0, unit: count, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R1), 8.4.1"}, doc: "Further Newton steps of (R1) for the elements that are not converged after num.glut_newton steps"}
+- {name: num.glut_tol, default: 1.0e-8, unit: "1", bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R1), 8.4.1"}, doc: "Accepted relative error of intracellular glucose in (R1), bounded through the residual of the balance"}
+- {name: num.glut_bisect, default: 60.0, unit: count, bounds: fixed, role: numeric,
+   provenance: {tag: ASSUMED, ref: "SPEC 4.1 (R1), 8.4.1"}, doc: "Bisection steps of (R1) on the occupancy interval for elements that Newton does not converge; also the Tier F front end"}
 - {name: num.perk_floor, default: 1.0e-6, unit: "1", bounds: fixed, role: numeric,
    provenance: {tag: ASSUMED, ref: "SPEC 4.3.1 (S3)"}, doc: "Floor of slow.perk inside the ER balance"}
 - {name: num.kap_lo, default: 0.05, unit: "1", bounds: fixed, role: numeric,

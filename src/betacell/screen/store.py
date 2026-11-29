@@ -13,7 +13,7 @@ Layout of ``runs/<run_id>/``::
     manifest.json
     plan/<stage>.parquet                 one row per (genotype, member) of the stage, with its parameter-row key
     parts/<stage>/part-00000.parquet     results of chunk 0 (one row per distinct parameter row)
-    members, draws, genotypes, evals, epistasis, summary, modules, controls, failing_sets (.parquet)
+    members, draws, genotypes, evals, epistasis, summary, modules, controls, failing_sets, confirmation (.parquet)
 """
 from __future__ import annotations
 
@@ -43,9 +43,10 @@ __all__ = ["FORMATS", "TABLES", "default_format", "table_path", "table_exists", 
 
 FORMATS: tuple[str, ...] = ("parquet", "csv")
 _SUFFIX = {"parquet": ".parquet", "csv": ".csv.gz"}
-#: Run-level tables of SPEC 7.9 (``failing_sets`` holds the minimal failing sets of 7.3 item 4).
+#: Run-level tables of SPEC 7.9 (``failing_sets`` holds the minimal failing sets of 7.3 item 4, ``confirmation``
+#: the hits re-evaluated at the confirmation numerics of 7.8).
 TABLES: tuple[str, ...] = ("members", "draws", "genotypes", "evals", "epistasis", "summary", "modules", "controls",
-                           "failing_sets")
+                           "failing_sets", "confirmation")
 MANIFEST = "manifest.json"
 
 
@@ -377,8 +378,9 @@ def _versions() -> dict[str, str]:
 def build_manifest(cfg: ScreenConfig, registry: ParamRegistry, **extra: Any) -> dict[str, Any]:
     """Manifest of SPEC 7.9: config verbatim, config hash, MODEL_VERSION, git commit + dirty flag, package
     versions, SHA-256 of registry, profiles, catalog and targets, seeds. ``extra`` adds run-specific entries
-    (backend fingerprint, stage records, timings, result hash); the acceptance scoreboard is added later with
-    :meth:`RunStore.update_manifest` by the unit that runs it."""
+    (backend fingerprint, stage records, timings, result hash) and replaces the placeholders ``scoreboard`` (the
+    acceptance scoreboard, ``Scoreboard.to_dict()``) and ``acceptance`` (verdict of the screen gate of SPEC 9 and
+    the override it ran under), which the screen runner fills when it creates the run directory."""
     manifest: dict[str, Any] = {
         "schema": 1,
         "run_id": run_id(cfg),
@@ -397,6 +399,7 @@ def build_manifest(cfg: ScreenConfig, registry: ParamRegistry, **extra: Any) -> 
         },
         "seeds": {"run": cfg.run.seed, "streams": list(_rng.STREAMS)},
         "scoreboard": None,
+        "acceptance": None,
         "created_unix": time.time(),
     }
     manifest.update(extra)

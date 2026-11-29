@@ -62,7 +62,8 @@ def _std_outcomes(dem: LadderResult, p: ParamSet, own: np.ndarray, wild: np.ndar
     at_crossing = losses(crossing)
 
     floor = p.scalar("num.B_extinct")
-    std["lnF"] = np.log(np.maximum(at_std["F"][-1, own], floor) / np.maximum(at_std["F"][-1, wild], floor))
+    std["F_end"] = at_std["F"][-1, own]
+    std["lnF"] = np.log(np.maximum(std["F_end"], floor) / np.maximum(at_std["F"][-1, wild], floor))
     one_year = _nearest(t_years, p.scalar("org.t_hypo_y"))
     std["D_cum"] = at_std["D_cum"][-1, own]
     std["G_fast_1y"] = at_std["G_fast"][one_year, own]

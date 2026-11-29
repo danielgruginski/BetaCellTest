@@ -17,9 +17,10 @@ import pytest
 from betacell.params import PROFILES, ParamRegistry, ParamSet
 
 #: Reference constants of SPEC 4.6 at the defaults (RUN-V): name -> (human, mouse, unit of the last printed digit).
-#: The implementation must agree "to the printed digits, last digit +-1".
+#: The implementation must agree "to the printed digits, last digit +-1". ``kappa_I`` is the value of the validation
+#: prototype with the transporter balance (R1) solved to convergence (SPEC 8.4.1; 83706 / 65217 with two passes).
 RUNV_REFERENCE: dict[str, tuple[float, float, float]] = {
-    "kappa_I": (83706.0, 65217.0, 1.0),
+    "kappa_I": (83716.0, 65235.0, 1.0),
     "J_th": (0.216, 0.380, 1e-3),
     "K_TJ": (0.346, 0.346, 1e-3),
     "J_set": (0.312, 0.380, 1e-3),

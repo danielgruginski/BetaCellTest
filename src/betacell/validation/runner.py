@@ -26,7 +26,7 @@ from .registry import (HoldoutAccessError, Interaction, Label, Measurement, Prot
                        QuarantineScope, Target, TargetSet)
 
 __all__ = [
-    "PROTOCOL_MODULES", "STATUSES", "Result", "QuarantineEntry", "SignAccuracy", "Scoreboard",
+    "PROTOCOL_MODULES", "STATUSES", "GATES", "Result", "QuarantineEntry", "SignAccuracy", "Scoreboard",
     "load_protocol_modules", "run_validation", "quarantine", "quarantine_report", "quarantined_alleles",
     "unvalidated_mechanisms", "active_labels", "interaction_sign_accuracy",
 ]
@@ -45,6 +45,11 @@ PROTOCOL_MODULES: tuple[str, ...] = (
 STATUSES: tuple[str, ...] = ("pass", "fail", "xfail", "xpass", "info", "not implemented", "not run", "not measured",
                              "error")
 _MEASURED = frozenset({"pass", "fail", "xfail", "xpass", "info"})
+#: Verdicts of :attr:`Scoreboard.gate`, the screen gate of SPEC 9: ``pass`` = every hard and hard-q row of the
+#: profile was judged in this run and no hard row failed; ``fail`` = a hard row failed or raised (blocks screens);
+#: ``unverified`` = no hard row failed, but hard or hard-q rows were not judged (no protocol, slow protocol skipped,
+#: no value, or left out by the run's filters), so nothing is known about them.
+GATES: tuple[str, ...] = ("pass", "fail", "unverified")
 _SPLIT_SHORT = {"calibration": "cal", "holdout": "hold", "none": "-"}
 _TEXT_WIDTH = 118
 _EPISTEMIC_NOTE = ("Pass ranges are ASSUMED tolerances around facts that are SNIPPET at best; a pass means the model "
@@ -220,15 +225,35 @@ class Scoreboard:
         """Rows of tier ``hard`` or ``hard-q`` that were not judged in this run."""
         return tuple(r for r in self.results if r.target.is_hard and not r.measured and r.status != "error")
 
+    def hard_missing(self) -> tuple[Target, ...]:
+        """Rows of tier ``hard`` or ``hard-q`` of the scoreboard's profile(s) that are in the targets file but not
+        in this scoreboard: the run's filters (``tiers``, ``split``, ``ids``) left them out, so they were not
+        judged either."""
+        return tuple(t for t in self._all
+                     if t.is_hard and t.key not in self._by_key and any(t.applies(p) for p in self.profiles))
+
+    @property
+    def gate(self) -> str:
+        """The screen gate of SPEC 9, one of :data:`GATES`: ``"fail"`` if a hard row failed or raised;
+        ``"unverified"`` if none failed but a hard or hard-q row of the profile was not judged
+        (:meth:`hard_unverified`, :meth:`hard_missing`); ``"pass"`` only if every hard and hard-q row of the profile
+        was judged in this run and no hard row failed. A failing hard-q row does not block: it quarantines its
+        module (:func:`quarantine`)."""
+        if self.hard_failures():
+            return "fail"
+        return "unverified" if self.hard_unverified() or self.hard_missing() else "pass"
+
     @property
     def passed(self) -> bool:
-        """True if no hard row failed (rows that were not run do not count as failures)."""
-        return not self.hard_failures()
+        """True only for ``gate == "pass"``: all hard rows judged and passing. A scoreboard whose hard rows were
+        not run has NOT passed (``gate == "unverified"``)."""
+        return self.gate == "pass"
 
     @property
     def exit_code(self) -> int:
-        """Exit code of ``betacell validate``: 1 on a hard failure (SPEC 8.4)."""
-        return 0 if self.passed else 1
+        """Exit code of ``betacell validate`` (SPEC 8.4): 0 = gate ``pass``; 1 = a hard failure; 2 = no hard
+        failure, but hard or hard-q rows were not judged."""
+        return {"pass": 0, "fail": 1, "unverified": 2}[self.gate]
 
     def passing_tests(self) -> frozenset[str]:
         """Ids of tests that currently pass: rows judged in this run count with their result, the others with
@@ -282,9 +307,11 @@ class Scoreboard:
             **{k: v for k, v in self.meta.items() if isinstance(v, (str, int, float, bool, list, tuple, type(None)))},
             "profiles": list(self.profiles),
             "counts": self.counts(),
+            "gate": self.gate,
             "passed": self.passed,
             "hard_failures": [r.target.key for r in self.hard_failures()],
             "n_hard_unverified": len(self.hard_unverified()),
+            "n_hard_missing": len(self.hard_missing()),
             "quarantine": sorted(quarantine(self)),
             "labels": [lab.id for lab in active_labels(self)],
             "warnings": list(self.warnings),
@@ -339,6 +366,13 @@ class Scoreboard:
         else:
             lines.append("Hard failures: none")
         lines.append(f"Hard and hard-q rows not judged in this run: {len(self.hard_unverified())}")
+        if self.hard_missing():
+            lines.append(f"Hard and hard-q rows of the profile left out by the run's filters: {len(self.hard_missing())}")
+        lines.append({"pass": "Screen gate (SPEC 9): PASS - every hard and hard-q row was judged, no hard row failed",
+                      "fail": "Screen gate (SPEC 9): FAIL - a hard row failed; screens of this profile are blocked",
+                      "unverified": "Screen gate (SPEC 9): UNVERIFIED - no hard row failed, but not every hard row "
+                                    "was judged; a screen needs the explicit override, recorded in its manifest"}
+                     [self.gate])
         entries = quarantine_report(self)
         if entries:
             lines.append("Quarantine (SPEC 9.6; excluded from headline tables, shown as 'unvalidated mechanism'):")

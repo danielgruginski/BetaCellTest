@@ -28,9 +28,10 @@ author model code.
 
 ```
 pip install -e .[dev]
-python -m pytest -q                 # everything, including the tests marked slow (8-9 min on 4 cores)
-python -m pytest -q -m "not slow"   # skip anything marked slow (about 2 min)
-python -m pytest -q -m slow         # only the slow tests: full margins, explicit reference run, Tier F table
+python -m pytest -q                 # everything, including the tests marked slow (about 15 min on 4 cores)
+python -m pytest -q -m "not slow"   # skip anything marked slow (about 3 min)
+python -m pytest -q -m slow         # only the slow tests (about 12 min): full margins, explicit reference runs,
+                                    # confirmation of a hit at K = 7, Tier F table
 ```
 
 ## First steps

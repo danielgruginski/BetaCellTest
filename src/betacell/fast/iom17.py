@@ -87,7 +87,7 @@ PARAM_NAMES: tuple[str, ...] = (
 
 #: Constants of the optional transport front end (R1)-(R2), shared with Tier R, under their registry names.
 FRONT_END_NAMES: tuple[str, ...] = ("fast.K_glut", "fast.V_glut", "fast.phi_G6PC2", "fast.phi_ref", "fast.v_HK",
-                                    "fast.K_HK", "num.glut_passes", "num.glut_a_max")
+                                    "fast.K_HK", "num.glut_bisect")
 
 #: Named secretion parameter sets (SPEC 4.2): constant -> registry name of its replacement value.
 SECRETION_SETS: dict[str, dict[str, str]] = {
@@ -139,8 +139,10 @@ def _front_end(k: Mapping[str, float], G: float) -> tuple[float, float]:
     """Intracellular glucose and glucokinase flux: ``(G_i, J_GK)``.
 
     Published model: ``G_i = G`` and ``J_GK = x_GK v_GK hill(G, K_GK, n_GK)``. With ``transport_on`` the front end
-    of SPEC 4.1 (R1)-(R2) is evaluated at quasi-steady state: ``G_i`` from fixed-point passes on the transporter
-    balance and the bracket of (R2) (G6PC2 futile cycle, low-Km hexokinase) in place of the Hill term.
+    of SPEC 4.1 (R1)-(R2) is evaluated at quasi-steady state: ``G_i`` is the root of the transporter balance,
+    found by ``num.glut_bisect`` bisection steps on the inside occupancy ``a = G_i/(K_glut + G_i)`` in
+    ``[0, G/(K_glut + G)]`` (the residual is increasing in ``a``), and the bracket of (R2) (G6PC2 futile cycle,
+    low-Km hexokinase) replaces the Hill term.
     """
     K_GK, n_GK, scale = k["K_GK"], k["n_GK"], k["x_GK"] * k["v_GK"]
 
@@ -156,10 +158,16 @@ def _front_end(k: Mapping[str, float], G: float) -> tuple[float, float]:
     def bracket(g: float) -> float:
         return futile * hill(g) + k["fast.v_HK"] * g / (k["fast.K_HK"] + g)
 
-    G_i = G
-    for _ in range(int(k["num.glut_passes"])):
-        a = min(max(G / (K_glut + G) - k["x_GK"] * bracket(G_i) / V_glut, 0.0), k["num.glut_a_max"])
-        G_i = K_glut * a / (1.0 - a)
+    occupancy = G / (K_glut + G)
+    lo, hi = 0.0, occupancy
+    for _ in range(int(k["num.glut_bisect"])):
+        a = 0.5 * (lo + hi)
+        if a + k["x_GK"] * bracket(K_glut * a / (1.0 - a)) / V_glut < occupancy:
+            lo = a
+        else:
+            hi = a
+    a = 0.5 * (lo + hi)
+    G_i = K_glut * a / (1.0 - a)
     return G_i, scale * bracket(G_i)
 
 

@@ -20,9 +20,10 @@ __all__ = [
     "default_gsd",
 ]
 
-#: Version string of the model equations (SPEC 4 after the Appendix B.1 changes). Bump it whenever an equation
+#: Version string of the model equations (SPEC 4 after the Appendix B.1 changes; "+R1": the transporter balance (R1)
+#: is solved to convergence instead of by two fixed-point passes, SPEC 8.4.1). Bump it whenever an equation
 #: module changes behaviour; it enters ``betacell.MODEL_VERSION`` and therefore every row key and cache key.
-EQUATIONS_VERSION = "spec-1.0+B1"
+EQUATIONS_VERSION = "spec-1.0+B1+R1"
 
 #: SPEC 1.3 - printed at the top of every report.
 STANDING_DISCLAIMER = (

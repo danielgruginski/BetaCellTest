@@ -15,7 +15,11 @@ Stages (SPEC 7.3; internal ids in brackets):
 * ``E``  every ensemble member: wild type, singles, and the pairs selected from stage N (7.3 item 2);
 * ``T``  nominal triples selected by 7.3 item 3; ``[TE]`` flagged triples (with the pairs they need) in every
   member, when stage E is part of the run;
-* ``B``  ``[B4] .. [B<beam_max_order>]`` beam expansion to minimal failing sets (7.3 item 4).
+* ``B``  ``[B4] .. [B<beam_max_order>]`` beam expansion to minimal failing sets (7.3 item 4);
+* ``[C]`` numerical confirmation of the reported hits (SPEC 7.7, 7.8): after the tables are written, the
+  ``top_hits`` first sets of each candidate table are evaluated again in the nominal individual, with all their
+  subsets, at the confirmation numerics (step ``confirm_dt_factor`` x the run's step: 2.5 days; ``K_confirm``
+  classes; ``confirm_extra_rounds`` more bisection rounds). The ``confirmation`` table holds both sets of numbers.
 
 How a stage runs. Its *plan* (one row per genotype x member, written to ``plan/<stage>``) is a deterministic
 function of the config, the backend and the results of earlier stages. Every plan row is composed once to get its
@@ -29,6 +33,7 @@ from __future__ import annotations
 
 import abc
 import hashlib
+import itertools
 import math
 import multiprocessing
 import os
@@ -49,18 +54,19 @@ from ..params import ParamRegistry, ParamSet, model_version
 from ..types import EvalResult, Evaluator
 from . import controls as _controls
 from . import epistasis as _epi
-from .space import (IMMUNE_MODULES, NOMINAL_MEMBER, Composed, LocusDraws, ParamEffect, ScreenLocus, beam_children,
-                    beam_select, canonical_set, compose_effects, dose_response_loci, enumerate_sets, genotype_id,
+from .space import (IMMUNE_MODULES, LABEL_KINDS, NOMINAL_MEMBER, Composed, LocusDraws, ParamEffect, ScreenLocus,
+                    beam_children, beam_select, canonical_set, compose_effects, dose_response_loci, enumerate_sets,
+                    genotype_id,
                     minimal_failing_sets, parameter_loci, sample_locus_draws, select_pairs, select_triples,
                     shared_params)
 from .store import TABLES, RunStore, build_manifest, frame_hash
 
 __all__ = ["ScreenError", "ScreenBackend", "EffectBackend", "ToyBackend", "CatalogBackend", "toy_panel",
            "resolve_backend",
-           "stage_ids", "run_screen", "run_chunk", "screen_status", "PLAN_COLUMNS"]
+           "stage_ids", "run_screen", "run_chunk", "screen_status", "PLAN_COLUMNS", "CONFIRMATION_COLUMNS"]
 
 _THREAD_VARS: tuple[str, ...] = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
-_STAGE_MAP, _STAGE_TRIPLE_ENSEMBLE = "P", "TE"
+_STAGE_MAP, _STAGE_TRIPLE_ENSEMBLE, _STAGE_CONFIRM = "P", "TE", "C"
 #: A locus that changes the start value of cell number is a developmental defect taken as an input, not a simulated
 #: mechanism (SPEC 5.1, 6.6): its genotypes carry the flag ``developmental`` in the ``genotypes`` table.
 _START_VALUE = "init.B0"
@@ -73,6 +79,15 @@ _TOY_SHIFT_HET, _TOY_SHIFT_HOM = 0.1, 0.2               # ... increments of a ha
 PLAN_COLUMNS: tuple[str, ...] = ("row", "stage", "genotype_id", "member_id", "order", "loci", "modules", "tag",
                                  "immune", "param_key", "rep", "chunk", "K", "dt", "compose_clipped",
                                  "compose_extrapolated", "dx11_rule")
+
+
+#: Columns of the ``confirmation`` table (SPEC 7.8, 7.9): one row per (candidate table, hit). ``*_confirm`` are the
+#: values at the confirmation numerics ``dt_confirm`` / ``K_confirm`` / ``rounds_confirm``; event times are those at
+#: ``STD`` in the nominal individual (NaN = no event). ``confirmed``: the hit stays in its table at those numerics.
+CONFIRMATION_COLUMNS: tuple[str, ...] = (
+    "table", "rank", "set_id", "order", "phenotype", "labels", "dt", "K", "dt_confirm", "K_confirm", "rounds_confirm",
+    "M_set", "M_set_confirm", "eps_M", "eps_M_confirm", "class", "class_confirm", "synthetic", "synthetic_confirm",
+    "t_dx7", "t_dx7_confirm", "t_dx11", "t_dx11_confirm", "same_class", "confirmed")
 
 
 class ScreenError(RuntimeError):
@@ -127,6 +142,17 @@ class ScreenBackend(abc.ABC):
     def known_pairs(self, cfg: ScreenConfig) -> frozenset[frozenset[str]]:
         """Listed interactions (``interactions.yaml``) as pairs of locus ids; they always enter stage E."""
         return frozenset()
+
+    def gated(self, cfg: ScreenConfig) -> bool:
+        """True if the backend simulates the model, so that the acceptance gate of SPEC 9 applies to the run
+        (the default). A backend without a model behind it (the toy kernel) returns False."""
+        return True
+
+    def set_labels(self, cfg: ScreenConfig, loci: Sequence[ScreenLocus]) -> tuple[str, ...]:
+        """Quarantine and caveat labels of SPEC 9.6 that a set of loci carries, as ``"<kind>:<locus id>"`` with
+        the kinds of :data:`~betacell.screen.space.LABEL_KINDS`. Default: the labels of the loci. A backend adds
+        what holds for the combination only (``"quarantined:<quarantine id>"``)."""
+        return tuple(f"{kind}:{locus.id}" for locus in loci for kind in locus.labels)
 
     def members_frame(self, cfg: ScreenConfig) -> pd.DataFrame:
         """``members`` table without the wild-type margins: ``member_id, accepted, {param: value...}``."""
@@ -208,6 +234,9 @@ class EffectBackend(ScreenBackend):
 
     def control_loci(self, cfg: ScreenConfig) -> Sequence[ScreenLocus]:
         return super().control_loci(cfg) if self.controls else ()
+
+    def gated(self, cfg: ScreenConfig) -> bool:
+        return not getattr(self.evaluator, "is_toy", False)
 
     def n_members(self, cfg: ScreenConfig) -> int:
         return self._members.n if self._members is not None else cfg.ensemble.n_members
@@ -394,7 +423,18 @@ class CatalogBackend(EffectBackend):
                            effects=effects(locus.zygosity), alt_effects=effects(other), module=locus.module,
                            kind=kind, allele_class=allele.cls, evidence=locus.evidence_grade or "",
                            mapping_confidence=locus.mapping_confidence or "",
-                           flip_prob=float(allele.max_flip_prob), source=locus)
+                           flip_prob=float(allele.max_flip_prob), labels=tuple(locus.labels), source=locus)
+
+    def set_labels(self, cfg: ScreenConfig, loci: Sequence[ScreenLocus]) -> tuple[str, ...]:
+        """Labels of the loci (the catalog's caveats for the run's profile) plus the combination-level
+        quarantines of the catalog that the set contains completely (SPEC 9.6, ``panels.yaml:
+        quarantined_sets``)."""
+        labels = list(super().set_labels(cfg, loci))
+        alleles = {l.allele for l in loci if l.source is not None}
+        for qset in self.catalog.quarantined_sets:
+            if (not qset.profiles or self.catalog.profile in qset.profiles) and alleles.issuperset(qset.alleles):
+                labels.append(f"quarantined:{qset.id}")
+        return tuple(labels)
 
     @staticmethod
     def _adapt_environment(locus: Any) -> ScreenLocus | None:
@@ -500,21 +540,20 @@ def resolve_backend(cfg: ScreenConfig) -> ScreenBackend:
 
     ``kernel = "toy"``: the toy kernel; ``kernel = "engine"``: the real kernel (``engine.evaluate``).
     ``panel = "toy"``: the handle panel of :func:`toy_panel`; any other panel is read from the gene catalog.
-    With the engine kernel, stage E takes its member backgrounds from ``screen.ensemble.build_ensemble``; with
-    the toy kernel every member has the nominal background and only the effect sizes are drawn.
+    With the engine kernel, stage E takes its member backgrounds from ``screen.ensemble.ensemble_for_config``
+    (``build_ensemble`` with the settings of ``cfg.ensemble`` and ``cfg.run``); with the toy kernel every member
+    has the nominal background and only the effect sizes are drawn.
     """
     from ..engine.toy import ToyEvaluator
 
     evaluator = ToyEvaluator() if cfg.kernel == "toy" else None
     members = None
     if evaluator is None and "E" in cfg.stages:
-        try:
-            from .ensemble import build_ensemble
-        except ImportError as err:
-            raise ScreenError("stage E with the engine kernel needs the ensemble (screen/ensemble.py) or an "
-                              "injected backend that carries the member backgrounds") from err
-        ensemble = build_ensemble(cfg.run.profile, cfg.ensemble.n_members, cfg.run.seed, cfg.ensemble.K)
-        members = ensemble.params
+        from .ensemble import ensemble_for_config
+
+        # accepted backgrounds of SPEC 7.7: cfg.ensemble decides size, class count and filter; the run-level
+        # overrides and the calibrated flag of cfg.run apply to the candidates (cached per config)
+        members = ensemble_for_config(cfg).params
     if cfg.panel == "toy":
         base = ParamRegistry.load(cfg.run.profile, calibrated=cfg.run.calibrated).defaults()
         return EffectBackend(toy_panel(base.registry), evaluator, base=base, members=members)
@@ -559,13 +598,17 @@ def _nominal_stages(cfg: ScreenConfig, upto: str | None = None) -> list[str]:
 
 
 def _stage_K(cfg: ScreenConfig, stage: str) -> int:
+    if stage == _STAGE_CONFIRM:
+        return cfg.K_confirm
     if cfg.run.K is not None:
         return cfg.run.K
     return cfg.K_ensemble if stage in _ENSEMBLE_STAGES else cfg.K_nominal
 
 
-def _run_params(cfg: ScreenConfig, p: ParamSet, K: int) -> ParamSet:
-    """Apply the run-level overrides of the config (registry overrides, numerics) to parameter rows."""
+def _run_params(cfg: ScreenConfig, p: ParamSet, K: int, stage: str | None = None) -> ParamSet:
+    """Apply the run-level overrides of the config (registry overrides, numerics) to parameter rows. For the
+    confirmation stage the step is ``confirm_dt_factor`` times the run's step and the margin search takes
+    ``confirm_extra_rounds`` more bisection rounds (SPEC 7.7 "numerical confirmation", 7.8)."""
     over: dict[str, float] = dict(cfg.run.params)
     over["num.K"] = float(K)
     if cfg.run.dt is not None:
@@ -574,7 +617,11 @@ def _run_params(cfg: ScreenConfig, p: ParamSet, K: int) -> ParamSet:
         over["num.horizon_y"] = cfg.run.horizon_y
     if cfg.run.bisect_rounds is not None:
         over["num.bisect_rounds"] = float(cfg.run.bisect_rounds)
-    return p.replace(over)
+    p = p.replace(over)
+    if stage == _STAGE_CONFIRM:
+        p = p.replace({"num.dt": p.scalar("num.dt") * cfg.confirm_dt_factor,
+                       "num.bisect_rounds": p.scalar("num.bisect_rounds") + float(cfg.confirm_extra_rounds)})
+    return p
 
 
 @dataclass(frozen=True)
@@ -599,9 +646,19 @@ class _Space:
         for locus in (*self.loci, *self.map, *self.dose):
             if self.by_id.setdefault(locus.id, locus) != locus:
                 raise ScreenError(f"two different loci share the id {locus.id!r}")
+        self._labels = lambda loci: backend.set_labels(cfg, loci)
 
     def sets(self, loci_lists: Iterable[Sequence[str]]) -> list[tuple[ScreenLocus, ...]]:
         return [tuple(self.by_id[l] for l in loci) for loci in loci_lists]
+
+    def labels(self, loci: Sequence[ScreenLocus]) -> tuple[list[str], list[str]]:
+        """Labels of SPEC 9.6 of a set: the kinds present (in the order of ``LABEL_KINDS``) and the detail
+        ``"<kind>:<locus or quarantine id>"`` (``ScreenBackend.set_labels``)."""
+        detail = list(self._labels(loci))
+        unknown = {d.split(":", 1)[0] for d in detail} - set(LABEL_KINDS)
+        if unknown:
+            raise ScreenError(f"backend returned labels {sorted(unknown)} that are not among {LABEL_KINDS}")
+        return [k for k in LABEL_KINDS if any(d.startswith(k + ":") for d in detail)], detail
 
 
 def _pure_scale(locus: ScreenLocus) -> ParamEffect | None:
@@ -665,7 +722,7 @@ def _plan_frame(cfg: ScreenConfig, stage: str, entries: Sequence[_Entry], backen
         composed = backend.compose(cfg, sets, members)
         if composed.params.n != n:
             raise ScreenError(f"backend composed {composed.params.n} rows for {n} sets")
-        p = _run_params(cfg, composed.params, K)
+        p = _run_params(cfg, composed.params, K, stage)
         keys, base, inverse = _param_keys(cfg, backend, p, members, K)
         ratio = p["org.G_ren"][:, 0] / base["org.G_ren"][inverse, 0]
         renal = np.abs(ratio - 1.0) > p["org.ren_change_frac"][:, 0]
@@ -688,7 +745,9 @@ def _plan_frame(cfg: ScreenConfig, stage: str, entries: Sequence[_Entry], backen
         "order": np.array([len(s) for s in sets], dtype=np.int64),
         "loci": pd.Series([[l.id for l in s] for s in sets], dtype=object),
         "modules": pd.Series([[l.module for l in s] for s in sets], dtype=object),
-        "tag": np.array([e.tag for e in entries], dtype=object), "immune": _immune_rows(cfg, sets),
+        "tag": np.array([e.tag for e in entries], dtype=object),
+        # the candidate tables are read from the demand margins: the confirmation does not rerun the IMM ladder
+        "immune": np.zeros(n, dtype=bool) if stage == _STAGE_CONFIRM else _immune_rows(cfg, sets),
         "param_key": keys, "rep": rep, "chunk": chunk, "K": np.full(n, K, dtype=np.int64),
         "dt": np.full(n, dt), "compose_clipped": clipped, "compose_extrapolated": extrapolated,
         "dx11_rule": np.where(renal, "renal", "standard").astype(object),
@@ -741,11 +800,18 @@ def _worst(values: Iterable[str], order: Sequence[str]) -> str:
 
 
 def _genotypes_of(store: RunStore, stages: Sequence[str], space: _Space) -> pd.DataFrame:
-    """``genotypes`` table (SPEC 7.9) of the given stages: one row per distinct genotype."""
+    """``genotypes`` table (SPEC 7.9) of the given stages: one row per distinct genotype.
+
+    ``flags`` joins ``clipped``, ``extrapolated``, ``dx11_rule=renal``, ``dose_response``, ``developmental``,
+    ``control`` and the quarantine / caveat labels of SPEC 9.6 (``quarantined``, ``direction_only``,
+    ``calibrated_severity``) that any locus of the set, or the set as a combination, carries. The labels are
+    repeated in ``labels`` (the kinds, comma-separated) and ``label_detail`` (``"<kind>:<locus or quarantine
+    id>"``), so that every table derived from this one can show them (``summary``, ``failing_sets``).
+    """
     plans = [store.read_plan(s) for s in stages if store.has_plan(s)]
     plans = [p for p in plans if len(p)]
     columns = ["genotype_id", "order", "loci", "modules", "param_key", "min_evidence", "min_mapping", "flags",
-               "kinds", "shared_params", "dx11_rule", "tag"]
+               "labels", "label_detail", "kinds", "shared_params", "dx11_rule", "tag"]
     if not plans:
         return pd.DataFrame(columns=columns)
     plan = pd.concat(plans, ignore_index=True)
@@ -758,19 +824,21 @@ def _genotypes_of(store: RunStore, stages: Sequence[str], space: _Space) -> pd.D
                                                        first["modules"], first["param_key"], first["tag"]):
         loci = [space.by_id[l] for l in loci_ids]
         shared = list(shared_params(loci))
+        label_kinds, label_detail = space.labels(loci)
         flags = [name for name, on in (
             ("clipped", bool(any_flag.at[gid, "compose_clipped"])),
             ("extrapolated", bool(any_flag.at[gid, "compose_extrapolated"])),
             ("dx11_rule=renal", bool(renal.at[gid])), ("dose_response", bool(shared)),
             ("developmental", any(_START_VALUE in l.active_params for l in loci)),
-            ("control", any(l.is_control for l in loci))) if on]
+            ("control", any(l.is_control for l in loci))) if on] + label_kinds
         records.append((gid, int(order), list(loci_ids), list(modules), key,
                         _worst((l.evidence for l in loci), _EVIDENCE_ORDER),
                         _worst((l.mapping_confidence for l in loci), _MAPPING_ORDER), ",".join(flags),
+                        ",".join(label_kinds), label_detail,
                         ",".join(sorted({l.kind for l in loci})), shared,
                         "renal" if renal.at[gid] else "standard", tag))
     out = pd.DataFrame(records, columns=columns)
-    for column in ("loci", "modules", "shared_params"):
+    for column in ("loci", "modules", "shared_params", "label_detail"):
         out[column] = pd.Series(list(out[column]), dtype=object)
     return out
 
@@ -920,8 +988,32 @@ def _entries_beam(cfg: ScreenConfig, space: _Space, store: RunStore, stage: str)
     return [_Entry(child, tag="beam") for child in beam_children(parents, tolerated, exclude=done)]
 
 
+def _hits(cfg: ScreenConfig, store: RunStore) -> pd.DataFrame:
+    """The reported hits: the ``top_hits`` first rows of each candidate table of SPEC 7.9, read from the
+    ``summary`` table of the run (columns ``table``, ``rank`` and those of ``summary``)."""
+    tables = _epi.candidate_tables(store.read("summary"), relevance=cfg.relevance, p_robust=cfg.p_robust,
+                                   p_fail_single_max=cfg.p_fail_single_max, p_fail_set_min=cfg.p_fail_set_min)
+    frames = [t.head(cfg.top_hits).assign(table=name, rank=np.arange(1, min(len(t), cfg.top_hits) + 1))
+              for name, t in tables.items()]
+    return pd.concat(frames, ignore_index=True)
+
+
+def _entries_confirm(cfg: ScreenConfig, space: _Space, store: RunStore) -> list[_Entry]:
+    """Confirmation stage (SPEC 7.7, 7.8): every reported hit with all its subsets, in the nominal individual."""
+    loci_of = store.read("genotypes").set_index("genotype_id")["loci"].to_dict()
+    sets: dict[str, tuple[ScreenLocus, ...]] = {}
+    for set_id in _hits(cfg, store)["set_id"].drop_duplicates():
+        hit = space.sets([loci_of[set_id]])[0]
+        for order in range(len(hit) + 1):
+            for subset in itertools.combinations(hit, order):
+                sets.setdefault(genotype_id(subset), canonical_set(subset))
+    return [_Entry(loci, tag="confirm") for _, loci in sorted(sets.items())]
+
+
 def _build_plan(cfg: ScreenConfig, stage: str, backend: ScreenBackend, space: _Space,
                 store: RunStore) -> pd.DataFrame:
+    if stage == _STAGE_CONFIRM:
+        return _plan_frame(cfg, stage, _entries_confirm(cfg, space, store), backend)
     if stage == "N":
         entries = _entries_nominal(cfg, space)
     elif stage == _STAGE_MAP:
@@ -962,7 +1054,7 @@ def _evaluate_chunk(cfg: ScreenConfig, stage: str, index: int, backend: ScreenBa
     immune = in_chunk.groupby("param_key", sort=False)["immune"].any().reindex(keys).to_numpy(dtype=bool)
     start = time.perf_counter()
     composed = backend.compose(cfg, space.sets(rows["loci"]), members)
-    p = _run_params(cfg, composed.params, K)
+    p = _run_params(cfg, composed.params, K, stage)
     recomputed, _, _ = _param_keys(cfg, backend, p, members, K)
     if not np.array_equal(recomputed, keys):
         raise ScreenError(f"stage {stage} chunk {index}: composed rows differ from the plan; the backend is not "
@@ -1008,8 +1100,47 @@ def _run_stage(cfg: ScreenConfig, stage: str, backend: ScreenBackend, space: _Sp
 # ---------------------------------------------------------------------------------------------------------------------
 # run directory
 # ---------------------------------------------------------------------------------------------------------------------
-def _open_run(cfg: ScreenConfig, backend: ScreenBackend, *, resume: bool, fmt: str | None = None) -> RunStore:
-    """Create or reopen ``runs/<run_id>``; a resume refuses a directory made by another model or backend."""
+def _acceptance(cfg: ScreenConfig, backend: ScreenBackend, scoreboard: Any) -> tuple[dict[str, Any], Any]:
+    """The screen gate of SPEC 9: (gate record, scoreboard record) for the manifest, or :class:`ScreenError`.
+
+    A screen of the model runs only if the acceptance scoreboard of its profile says ``gate == "pass"`` (every hard
+    and hard-q row judged, no hard row failed), unless the config carries the explicit override
+    ``require_acceptance = "unverified"`` (hard rows that were not judged are accepted; a hard failure still
+    blocks) or ``"any"``. ``scoreboard`` is a ``validation.runner.Scoreboard`` of the run's profile, model version
+    and calibration setting; None runs ``run_validation(profile, tiers=("hard",), include_slow=True)``.
+    """
+    if not backend.gated(cfg):
+        return {"applied": False, "gate": None, "required": cfg.require_acceptance, "override": False,
+                "note": "no model behind the kernel (toy): the acceptance gate does not apply"}, None
+    if scoreboard is None:
+        from ..validation.runner import run_validation
+
+        scoreboard = run_validation(cfg.run.profile, tiers=("hard",), include_slow=True, calibrated=cfg.run.calibrated)
+    record = scoreboard.to_dict()
+    expected = {"model_version": model_version(), "calibrated": bool(cfg.run.calibrated)}
+    stale = {k: (record.get(k), v) for k, v in expected.items() if record.get(k) != v}
+    if cfg.run.profile not in record["profiles"] or stale:
+        raise ScreenError(f"the acceptance scoreboard does not belong to this run (profiles {record['profiles']}, "
+                          f"differing (scoreboard, run): {stale})")
+    gate = record["gate"]
+    allowed = {"pass": ("pass",), "unverified": ("pass", "unverified"), "any": ("pass", "unverified", "fail")}
+    if gate not in allowed[cfg.require_acceptance]:
+        detail = (f"hard failures: {record['hard_failures']}" if gate == "fail" else
+                  f"{record['n_hard_unverified'] + record['n_hard_missing']} hard or hard-q rows were not judged")
+        override = "unverified" if gate == "unverified" else "any"
+        raise ScreenError(
+            f"acceptance gate of profile {cfg.run.profile!r} is {gate.upper()} ({detail}); a screen needs gate PASS "
+            f"(SPEC 9). Explicit override, recorded in the run manifest: [screen] require_acceptance = {override!r}")
+    return {"applied": True, "gate": gate, "required": cfg.require_acceptance, "override": gate != "pass",
+            "hard_failures": list(record["hard_failures"]), "n_hard_unverified": record["n_hard_unverified"],
+            "n_hard_missing": record["n_hard_missing"]}, record
+
+
+def _open_run(cfg: ScreenConfig, backend: ScreenBackend, *, resume: bool, fmt: str | None = None,
+              scoreboard: Any = None) -> RunStore:
+    """Create or reopen ``runs/<run_id>``; a resume refuses a directory made by another model or backend. A new
+    run directory is created only after the acceptance gate (:func:`_acceptance`), whose verdict and override go
+    into the manifest (``acceptance``, ``scoreboard``)."""
     store = RunStore(run_dir(cfg), fmt)
     identity = {"config_hash": config_hash(cfg), "model_version": model_version(),
                 "backend": backend.fingerprint(cfg)}
@@ -1021,8 +1152,10 @@ def _open_run(cfg: ScreenConfig, backend: ScreenBackend, *, resume: bool, fmt: s
                 path.unlink()
     manifest = store.read_manifest()
     if manifest is None:
+        acceptance, record = _acceptance(cfg, backend, scoreboard)
         store.root.mkdir(parents=True, exist_ok=True)
-        store.write_manifest(build_manifest(cfg, backend.registry(cfg), status="running", **identity))
+        store.write_manifest(build_manifest(cfg, backend.registry(cfg), status="running", acceptance=acceptance,
+                                            scoreboard=record, **identity))
     else:
         for key, value in identity.items():
             if manifest.get(key) != value:
@@ -1047,11 +1180,13 @@ def _guard_common_variants(cfg: ScreenConfig, space: _Space, store: RunStore) ->
 
 
 def _failing_sets(evals: pd.DataFrame, genotypes: pd.DataFrame) -> pd.DataFrame:
-    """Minimal failing sets at ``STD`` among the nominal evaluations (SPEC 7.3 item 4)."""
-    columns = ["set_id", "order", "loci", "M11", "t_dx11", "n_subsets", "n_evaluated", "complete"]
+    """Minimal failing sets at ``STD`` among the nominal evaluations (SPEC 7.3 item 4), each with the quarantine
+    and caveat labels of its genotype (SPEC 9.6)."""
+    columns = ["set_id", "order", "loci", "M11", "t_dx11", "n_subsets", "n_evaluated", "complete", "labels"]
     if evals.empty:
         return pd.DataFrame(columns=columns)
     loci_of = genotypes.set_index("genotype_id")["loci"].to_dict()
+    labels_of = genotypes.set_index("genotype_id")["labels"].to_dict()
     ev = evals.drop_duplicates("genotype_id").set_index("genotype_id")
     failing = {frozenset(loci_of[g]): bool(not math.isnan(t)) for g, t in ev["t_dx11"].items()}
     id_of = {frozenset(loci_of[g]): g for g in ev.index}
@@ -1059,7 +1194,8 @@ def _failing_sets(evals: pd.DataFrame, genotypes: pd.DataFrame) -> pd.DataFrame:
     for rec in minimal_failing_sets(failing):
         gid = id_of[frozenset(rec["loci"])]
         records.append((gid, rec["order"], list(loci_of[gid]), float(ev.at[gid, "M11"]),
-                        float(ev.at[gid, "t_dx11"]), rec["n_subsets"], rec["n_evaluated"], rec["complete"]))
+                        float(ev.at[gid, "t_dx11"]), rec["n_subsets"], rec["n_evaluated"], rec["complete"],
+                        labels_of[gid]))
     out = pd.DataFrame(records, columns=columns)
     out["loci"] = pd.Series(list(out["loci"]), dtype=object)
     return out
@@ -1098,6 +1234,64 @@ def _dose_check(cfg: ScreenConfig, backend: ScreenBackend, space: _Space, evals:
         "passed": bool(not (dev > cfg.tau).any()),
         "detail": f"{len(curves)} curves of {cfg.dose_response_points} points; largest |M11 - curve|"}],
         columns=list(_controls.CONTROL_COLUMNS))
+
+
+def _confirmation_table(cfg: ScreenConfig, backend: ScreenBackend, space: _Space, store: RunStore) -> pd.DataFrame:
+    """The ``confirmation`` table (:data:`CONFIRMATION_COLUMNS`): every reported hit scored again from the
+    evaluations of the confirmation stage, next to its nominal numbers from the screen.
+
+    ``confirmed``: at the confirmation numerics the hit is still what its table says - a synthetic failure (table
+    ``synthetic``), a class of ``HARMFUL_CLASSES`` (``synergy``) or of ``PROTECTIVE_CLASSES`` (``rescue``). A hit
+    whose nominal individual was not part of the screen's own call (ensemble-only evidence) is judged on the
+    confirmation run alone.
+    """
+    hits = _hits(cfg, store)
+    if hits.empty:
+        return pd.DataFrame(columns=list(CONFIRMATION_COLUMNS))
+    key = ["set_id", "phenotype"]
+    screen_eps = store.read("epistasis")
+    screen_eps = screen_eps[screen_eps["member_id"] == NOMINAL_MEMBER].drop_duplicates(key).set_index(key)
+    screen_ev = store.read("evals")
+    screen_ev = screen_ev[screen_ev["member_id"] == NOMINAL_MEMBER].drop_duplicates("genotype_id").set_index("genotype_id")
+    evals = _stage_evals(store, _STAGE_CONFIRM, cfg.run.profile)
+    genotypes = _genotypes_of(store, [_STAGE_CONFIRM], space)
+    eps = _epi.epistasis_table(evals, genotypes, tau=cfg.tau, f_floor=cfg.f_floor, lower=_lower(cfg, backend))
+    eps = eps.drop_duplicates(key).set_index(key)
+    ev = evals.drop_duplicates("genotype_id").set_index("genotype_id")
+    family = {"synergy": _epi.HARMFUL_CLASSES, "rescue": _epi.PROTECTIVE_CLASSES}
+    rounds = int(_run_params(cfg, backend.base(cfg, np.array([NOMINAL_MEMBER])), cfg.K_confirm,
+                             _STAGE_CONFIRM).scalar("num.bisect_rounds"))
+    records = []
+    for table, rank, set_id, phenotype, order, labels in zip(hits["table"], hits["rank"], hits["set_id"],
+                                                               hits["phenotype"], hits["order"], hits["labels"]):
+        new = eps.loc[(set_id, phenotype)]
+        old = screen_eps.loc[(set_id, phenotype)] if (set_id, phenotype) in screen_eps.index else None
+        old_ev = screen_ev.loc[set_id] if set_id in screen_ev.index else None
+        get = lambda row, column, default: default if row is None else row[column]
+        confirmed = bool(new["synthetic"]) if table == "synthetic" else new["class"] in family[table]
+        records.append((
+            table, int(rank), set_id, int(order), phenotype, labels,
+            float(get(old_ev, "dt", np.nan)), int(get(old_ev, "K", 0)), float(ev.at[set_id, "dt"]),
+            int(ev.at[set_id, "K"]), rounds,
+            float(get(old, "M_set", np.nan)), float(new["M_set"]), float(get(old, "eps_M", np.nan)),
+            float(new["eps_M"]), str(get(old, "class", "")), str(new["class"]), bool(get(old, "synthetic", False)),
+            bool(new["synthetic"]), float(get(old_ev, "t_dx7", np.nan)), float(ev.at[set_id, "t_dx7"]),
+            float(get(old_ev, "t_dx11", np.nan)), float(ev.at[set_id, "t_dx11"]),
+            old is not None and new["class"] == old["class"], confirmed))
+    return pd.DataFrame(records, columns=list(CONFIRMATION_COLUMNS))
+
+
+def _confirm(cfg: ScreenConfig, backend: ScreenBackend, space: _Space, store: RunStore,
+             pool: Executor | None) -> dict[str, Any]:
+    """Run the confirmation stage on the reported hits, write ``confirmation`` and return its stage record."""
+    record = _run_stage(cfg, _STAGE_CONFIRM, backend, space, store, pool)
+    table = _confirmation_table(cfg, backend, space, store)
+    store.write("confirmation", table)
+    store.update_manifest(confirmation={
+        "hits": int(len(table)), "confirmed": int(table["confirmed"].sum()) if len(table) else 0,
+        "dt_factor": cfg.confirm_dt_factor, "K": cfg.K_confirm, "extra_rounds": cfg.confirm_extra_rounds,
+        "top_hits": cfg.top_hits, "hash": frame_hash(table)})
+    return record
 
 
 def _finalize(cfg: ScreenConfig, backend: ScreenBackend, space: _Space, store: RunStore,
@@ -1140,7 +1334,8 @@ def _finalize(cfg: ScreenConfig, backend: ScreenBackend, space: _Space, store: R
         checks.append(_controls.permutation_baseline(perm, n_pairs=len(frame), n_observed=int(frame["hit"].sum())))
     store.write("controls", pd.concat(checks, ignore_index=True))
     store.update_manifest(
-        status="complete", result_hash=frame_hash(evals, exclude=("wall_ms",)), stages=list(records),
+        status="complete" if cfg.top_hits <= 0 else "confirming", result_hash=frame_hash(evals, exclude=("wall_ms",)),
+        stages=list(records),
         timings={"wall_s": wall_s, "worker_ms": float(evals["wall_ms"].sum()) if len(evals) else 0.0,
                  "evaluations": int(len(evals))})
 
@@ -1149,14 +1344,25 @@ def _finalize(cfg: ScreenConfig, backend: ScreenBackend, space: _Space, store: R
 # public API (SPEC 8.4)
 # ---------------------------------------------------------------------------------------------------------------------
 def run_screen(cfg: ScreenConfig, *, resume: bool = True, workers: int | None = None,
-               backend: ScreenBackend | None = None) -> Path:
+               backend: ScreenBackend | None = None, scoreboard: Any = None) -> Path:
     """Run every stage of ``cfg`` and write the run directory of SPEC 7.9; returns ``runs/<run_id>``.
+
+    Acceptance gate (SPEC 9): a screen of the model starts only if the acceptance scoreboard of the profile has
+    ``gate == "pass"``, or with the explicit override ``[screen] require_acceptance`` (:func:`_acceptance`);
+    otherwise :class:`ScreenError`, before anything is written. ``scoreboard``: a ``Scoreboard`` already computed
+    for this profile and model version (default: the hard rows are run here, slow protocols included). The
+    verdict, the override and the scoreboard are in ``manifest.json``. Toy-kernel runs are not gated.
 
     ``resume``: keep the plans and part files already in the run directory and evaluate only what is missing
     (False: start over). ``workers``: processes (default ``cfg.workers``, else ``os.cpu_count()``); 1 runs in
     this process. ``backend``: the injected gene layer and kernel (default :func:`resolve_backend`). The result
     tables and ``manifest["result_hash"]`` do not depend on ``workers`` or on whether the run was interrupted
     and resumed; the evaluations do not depend on ``chunk_rows`` either.
+
+    Confirmation (SPEC 7.7, 7.8): after the tables are written the ``top_hits`` first sets of each candidate
+    table are evaluated again at the confirmation numerics (half step, ``K_confirm`` classes, two more bisection
+    rounds) and reported in the ``confirmation`` table, whose event times and margins are the ones to quote for a
+    hit (``top_hits = 0`` switches it off).
 
     Worker processes are started with the ``spawn`` method, so that the single-thread BLAS settings are in
     place before numpy is imported there (SPEC 7.5): a script that calls this with ``workers > 1`` needs the
@@ -1167,7 +1373,7 @@ def run_screen(cfg: ScreenConfig, *, resume: bool = True, workers: int | None = 
     if not n_workers or n_workers < 1:
         raise ScreenError("workers must be >= 1")
     start = time.perf_counter()
-    store = _open_run(cfg, backend, resume=resume)
+    store = _open_run(cfg, backend, resume=resume, scoreboard=scoreboard)
     space = _Space(cfg, backend)
     for var in _THREAD_VARS:                    # before numpy is imported in the (spawned) workers (SPEC 7.5)
         os.environ.setdefault(var, "1")
@@ -1179,25 +1385,30 @@ def run_screen(cfg: ScreenConfig, *, resume: bool = True, workers: int | None = 
             records.append(_run_stage(cfg, stage, backend, space, store, pool))
             if stage == "N":
                 _guard_common_variants(cfg, space, store)
+        _finalize(cfg, backend, space, store, records, time.perf_counter() - start)
+        if cfg.top_hits > 0:
+            records.append(_confirm(cfg, backend, space, store, pool))
+            store.update_manifest(stages=list(records), status="complete")
     finally:
         if pool is not None:
             pool.shutdown(wait=True, cancel_futures=True)
-    _finalize(cfg, backend, space, store, records, time.perf_counter() - start)
     return store.root
 
 
-def run_chunk(cfg: ScreenConfig, stage: str, index: int, *, backend: ScreenBackend | None = None) -> Path:
+def run_chunk(cfg: ScreenConfig, stage: str, index: int, *, backend: ScreenBackend | None = None,
+              scoreboard: Any = None) -> Path:
     """Evaluate chunk ``index`` of ``stage`` and write its part file (SPEC 7.5, 8.4); returns the file.
 
     A pure function of (config, stage, index): the entry point of ``betacell screen run-chunk`` for cluster
     arrays. ``stage`` is an internal stage id (:func:`stage_ids`). The stage's plan is read from the run
     directory, or built and written there if this is the first chunk to run; that needs the earlier stages to
-    be complete. ``run_screen(cfg)`` afterwards finds every part in place and only writes the tables.
+    be complete. ``run_screen(cfg)`` afterwards finds every part in place and only writes the tables. The
+    acceptance gate of :func:`run_screen` applies when this call creates the run directory.
     """
     backend = resolve_backend(cfg) if backend is None else backend
     if stage not in stage_ids(cfg):
         raise ScreenError(f"stage {stage!r} is not one of {stage_ids(cfg)} for this config")
-    store = _open_run(cfg, backend, resume=True)
+    store = _open_run(cfg, backend, resume=True, scoreboard=scoreboard)
     space = _Space(cfg, backend)
     plan = _ensure_plan(cfg, stage, backend, space, store)
     return _evaluate_chunk(cfg, stage, int(index), backend, space, store, plan)

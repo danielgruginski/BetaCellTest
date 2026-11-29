@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import copy
 import itertools
+import math
 import pickle
 import re
 import time
@@ -1106,6 +1107,39 @@ def test_effect_scores_of_different_alleles_are_not_correlated(cat_human):
     assert np.array_equal(raw.z, more.z[:64]) and np.array_equal(raw.u, more.u[:64])
     assert not np.array_equal(d.z, sample_effect_draws(cat_human, 256, 3, "human").z[:64])
     assert np.array_equal(np.sort(raw.z, axis=0), np.sort(d.z, axis=0))  # same Sobol points, re-paired
+
+
+@pytest.mark.parametrize("n_members", [32, 64, 128])
+def test_default_pairing_gives_the_pair_statistics_of_independent_draws(cat_human, n_members):
+    """The property ``decorrelate=True`` is there for (SPEC 6.5, 11.1 assumption 11): across the ensemble the
+    scores of two different alleles are as uncorrelated as independent draws, so that the effect sizes of a pair
+    do not move together and bias its per-pair summary (``P_syn``, quantiles of ``eps``). For independent scores
+    the pairwise correlation ``r`` over ``n`` members has root mean square ``1/sqrt(n - 1)``; the raw Sobol rows
+    are 11-17% above it and carry a heavy tail (measured on the packaged catalog, 43,956 allele pairs)."""
+    n_pairs = len(cat_human.alleles) * (len(cat_human.alleles) - 1) // 2
+    independent = 1.0 / math.sqrt(n_members - 1)
+    for seed in (0, 1, 2, 11):
+        raw = sample_effect_draws(cat_human, n_members, seed, "human", decorrelate=False)
+        paired = sample_effect_draws(cat_human, n_members, seed, "human")
+        # the same stratified scores per allele (a permutation of each column), only re-paired with the members
+        assert np.array_equal(np.sort(raw.z, axis=0), np.sort(paired.z, axis=0))
+        assert np.array_equal(np.sort(raw.u, axis=0), np.sort(paired.u, axis=0))
+        r = np.corrcoef(paired.z, rowvar=False)[np.triu_indices(paired.n_alleles, 1)]
+        r_raw = np.corrcoef(raw.z, rowvar=False)[np.triu_indices(raw.n_alleles, 1)]
+        assert r.shape == (n_pairs,)
+        rms = float(np.sqrt(np.mean(r ** 2)))
+        assert rms == pytest.approx(independent, rel=0.02), (seed, rms)                 # measured within 0.8%
+        assert abs(float(r.mean())) < 0.02 * independent                                # no common drift
+        assert float(np.sqrt(np.mean(r_raw ** 2))) > 1.10 * independent                 # raw: 11-17% above
+        # tails at 4 standard deviations of r: independent normal scores give about 6e-5 of the pairs (3 pairs)
+        beyond = lambda x: int(np.sum(np.abs(x) > 4.0 * independent))
+        assert beyond(r) <= 12 and beyond(r_raw) > 200, (seed, beyond(r), beyond(r_raw))    # measured 0-2, 258-1282
+        if n_members == 64:                                                             # the default ensemble
+            assert int(np.sum(np.abs(r) > 0.5)) <= 5 and float(np.abs(r).max()) < 0.6   # measured 0-2, 0.48-0.55
+            assert int(np.sum(np.abs(r_raw) > 0.5)) > 1000 and float(np.abs(r_raw).max()) > 0.85   # 1273-1286, 0.88-0.94
+        # the flip score of an allele is not tied to the size score of any allele either
+        cross = np.corrcoef(np.hstack([paired.z, paired.u]), rowvar=False)[:paired.n_alleles, paired.n_alleles:]
+        assert float(np.sqrt(np.mean(cross ** 2))) == pytest.approx(independent, rel=0.02)
 
 
 def test_draws_table_and_errors(cat_human):

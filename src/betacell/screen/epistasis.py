@@ -6,7 +6,9 @@ Scores (``wt`` = reference genotype of the same member; all margins in log2 unit
 =============  =====================================================================================
 ``eps_M``      order 2: ``M_ab - M_a - M_b + M_wt``; order 3: the trigenic ``tau_abc``; order n:
                ``SUM over subsets T of S of (-1)^(|S| - |T|) M_T`` (primary; on ``M11``, ``M7``, ``M_imm``)
-``eps_F``      the same on ``ln F`` at ``STD`` (functional mass at the horizon, floored)
+``eps_F``      the same on ``ln max(F, f_floor)`` at ``STD``: ``F`` is the functional mass of each genotype
+               at the horizon (``evals.F_end``, fraction of the reference adult cell number), floored at 1e-3
+               BEFORE the logarithm; the wild-type term is ``ln F_wt``, not 0
 ``eps_min``    ``M_S - min`` over the proper non-empty subsets of S (pairs: ``M_ab - min(M_a, M_b)``)
 ``eps_scaled`` ``eps / |M_x - M_additive|``, ``M_x`` = that minimum if ``eps > 0`` else the lower bracket
 ``eps_add``    ``M_S - (M_wt + SUM_i (M_i - M_wt))``: deviation from additivity over the singles (= ``eps_M``
@@ -17,17 +19,30 @@ The interaction is evaluated as an iterated difference (difference over locus 1 
 ...), which is algebraically the inclusion-exclusion sum and makes a locus without any effect (a sham allele, a
 decoy) give ``eps_M = 0`` EXACTLY in floating point (test C01), in any position of the set.
 
-Classes per member with noise floor ``tau`` (pairs): ``synergistic`` (``eps_M < -tau`` and the pair is worse than
-its worse single by more than ``tau``); ``diminishing`` (``eps_M < -tau`` without added harm); for ``eps_M > tau``:
-``sign`` (an allele whose effect alone and in the partner background have opposite signs, both beyond ``tau``),
-else ``suppressive`` (pair better than its worse single by more than ``tau``), else ``buffering``; ``additive``
-otherwise. Sets whose loci share a parameter are ``dose_response``, never epistasis (SPEC 6.4). A censored term
-makes ``eps`` an inequality (column ``censored``: -1 = true value <= reported, +1 = >=, 2 = indeterminate); the
-class is kept only where the inequality decides it, else it is ``censored``.
+Classes per member with noise floor ``tau`` - the decision table of SPEC 7.6, exclusive and exhaustive for an
+uncensored pair (``M_min = min(M_a, M_b)``; *sign epistasis* = an allele whose effect alone and in the partner
+background have opposite signs, both beyond ``tau``, which implies ``|eps_M| > 2 tau``):
+
+====================  ================  ==========================  ===================
+``eps_M``             sign epistasis    ``M_ab`` vs ``M_min``       class
+====================  ================  ==========================  ===================
+``< -tau``            yes               any                         ``sign_harmful``
+``< -tau``            no                ``M_ab <  M_min - tau``     ``synergistic``
+``< -tau``            no                ``M_ab >= M_min - tau``     ``diminishing``
+``[-tau, tau]``       (impossible)      any                         ``additive``
+``> tau``             yes               any                         ``sign_protective``
+``> tau``             no                ``M_ab >  M_min + tau``     ``suppressive``
+``> tau``             no                ``M_ab <= M_min + tau``     ``buffering``
+====================  ================  ==========================  ===================
+
+``sign_harmful`` is a protective allele that turns harmful in the partner background (with ``eps_M < 0`` the
+flipping allele is always the protective one); ``sign_protective`` a harmful allele that turns protective. Sets
+of order 3 and more have no sign rows. Sets whose loci share a parameter are ``dose_response``, never epistasis
+(SPEC 6.4). A censored term makes ``eps`` an inequality (column ``censored``: -1 = true value <= reported, +1 =
+>=, 2 = indeterminate); the class is kept only where the inequality decides it, else it is ``censored``.
 """
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -40,7 +55,8 @@ from .space import NOMINAL_MEMBER
 from .store import RunStore
 
 __all__ = [
-    "PHENOTYPES", "EPISTASIS_CLASSES", "EPISTASIS_COLUMNS", "SUMMARY_COLUMNS",
+    "PHENOTYPES", "EPISTASIS_CLASSES", "HARMFUL_CLASSES", "PROTECTIVE_CLASSES", "EPISTASIS_COLUMNS",
+    "SUMMARY_COLUMNS",
     "interaction", "eps_pair", "trigenic", "eps_min", "eps_scaled", "censor_direction", "sign_epistasis",
     "classify", "epistasis_table", "summarize", "modules_table", "candidate_tables", "default_lower",
     "compute_epistasis",
@@ -50,9 +66,12 @@ PHENOTYPES: tuple[str, ...] = ("M11", "M7", "M_imm")
 _CENSOR_COLUMN = {"M11": "c11", "M7": "c7", "M_imm": "c_imm"}
 _EVENT_COLUMN = {"M11": "t_dx11", "M7": "t_dx7", "M_imm": None}       # event at STD behind "synthetic failure"
 _RULE_SENSITIVE = {"M11": True, "M7": False, "M_imm": True}           # phenotypes read from the dx11 definition
-EPISTASIS_CLASSES: tuple[str, ...] = ("additive", "synergistic", "diminishing", "buffering", "suppressive", "sign",
-                                      "dose_response", "censored", "incomplete", "invalid")
-_POSITIVE_CLASSES = ("buffering", "suppressive", "sign")
+EPISTASIS_CLASSES: tuple[str, ...] = ("additive", "synergistic", "diminishing", "sign_harmful", "buffering",
+                                      "suppressive", "sign_protective", "dose_response", "censored", "incomplete",
+                                      "invalid")
+#: Classes of the ranked tables of SPEC 7.9: table 2 (mechanistic synergies) and table 3 (rescues, suppressors).
+HARMFUL_CLASSES: tuple[str, ...] = ("synergistic", "sign_harmful")
+PROTECTIVE_CLASSES: tuple[str, ...] = ("buffering", "suppressive", "sign_protective")
 #: Columns of ``epistasis`` (SPEC 7.9) followed by the supporting columns this implementation adds.
 EPISTASIS_COLUMNS: tuple[str, ...] = (
     "set_id", "order", "phenotype", "member_id", "eps_M", "eps_F", "eps_min", "eps_scaled", "tau", "class",
@@ -62,9 +81,9 @@ EPISTASIS_COLUMNS: tuple[str, ...] = (
 #: by ``screen/sensitivity.py``.
 SUMMARY_COLUMNS: tuple[str, ...] = (
     "set_id", "phenotype", "median", "q05", "q95", "P_fail", "P_syn", "P_res", "class_mode", "n_censored",
-    "robust", "confidence", "min_evidence", "top3_prcc", "single_assumption",
-    "order", "basis", "n_members", "class_freq", "P_fail_single", "P_synthetic", "nominal_eps", "nominal_class",
-    "definition_driven", "kinds")
+    "robust", "confidence", "min_evidence", "labels", "top3_prcc", "single_assumption",
+    "order", "basis", "n_members", "class_freq", "P_fail_single", "P_synthetic", "P_sign_harmful", "nominal_eps",
+    "nominal_class", "definition_driven", "kinds")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -144,24 +163,28 @@ def sign_epistasis(M_ab: Any, M_a: Any, M_b: Any, M_wt: Any, tau: float = 0.15) 
 
 
 def _classify(eps: np.ndarray, M_set: np.ndarray, M_worst: np.ndarray, sign: np.ndarray, tau: Any) -> np.ndarray:
+    """The decision table of SPEC 7.6 (module docstring); ``M_worst`` is the lowest margin among the proper
+    subsets (``min(M_a, M_b)`` for a pair), ``sign`` the sign-epistasis flag (False for orders above 2)."""
     negative, positive = eps < -tau, eps > tau
     worse, better = M_set < M_worst - tau, M_set > M_worst + tau
     out = np.full(np.shape(eps), "additive", dtype=object)
     out[negative & worse] = "synergistic"
     out[negative & ~worse] = "diminishing"
-    out[positive & ~better] = "buffering"
+    out[negative & sign] = "sign_harmful"
     out[positive & better] = "suppressive"
-    out[positive & sign] = "sign"
+    out[positive & ~better] = "buffering"
+    out[positive & sign] = "sign_protective"
     out[np.isnan(eps)] = "incomplete"
     return out
 
 
 def classify(eps_M: Any, M_ab: Any, M_a: Any, M_b: Any, M_wt: Any, tau: float = 0.15) -> np.ndarray:
-    """Class of a pair in one member from uncensored margins (SPEC 7.6 with Appendix B.1 item 11).
+    """Class of a pair in one member from uncensored margins: the decision table of SPEC 7.6.
 
-    Returns an object array with values ``synergistic``, ``diminishing``, ``buffering``, ``suppressive``,
-    ``sign`` or ``additive``. Where the SPEC rules overlap the order is: negative epistasis is ``synergistic``
-    or ``diminishing`` only; positive epistasis is ``sign`` before ``suppressive`` before ``buffering``.
+    Returns an object array with exactly one of ``additive``, ``synergistic``, ``diminishing``, ``sign_harmful``,
+    ``buffering``, ``suppressive``, ``sign_protective`` per element. Sign epistasis takes precedence in both
+    directions, so that a protective allele that turns harmful in the partner background is never reported as
+    ``synergistic`` or ``diminishing``.
     """
     eps_M, M_ab, M_a, M_b, M_wt = np.broadcast_arrays(
         *(np.asarray(v, dtype=np.float64) for v in (eps_M, M_ab, M_a, M_b, M_wt)))
@@ -201,8 +224,9 @@ def epistasis_table(evals: pd.DataFrame, genotypes: pd.DataFrame, *, tau: float 
     """Scores of every evaluated set of order >= 2 in every member (columns :data:`EPISTASIS_COLUMNS`).
 
     ``evals``: rows of the ``evals`` table (``genotype_id, member_id``, margins with censor flags, ``t_dx7``,
-    ``t_dx11``, ``lnF``, ``invalid`` and optionally ``dx11_rule``); a (genotype, member) present more than once
-    counts once. ``genotypes``: ``genotype_id``, ``loci`` (list of locus ids; the empty list is the wild type)
+    ``t_dx11``, ``F_end``, ``invalid`` and optionally ``dx11_rule``); a (genotype, member) present more than once
+    counts once. ``eps_F`` is the interaction of ``ln max(F_end, f_floor)`` (SPEC 7.6: functional mass floored at
+    ``f_floor`` in absolute units, the wild-type term being ``ln F_wt``). ``genotypes``: ``genotype_id``, ``loci`` (list of locus ids; the empty list is the wild type)
     and optionally ``shared_params`` (non-empty = dose-response set). ``lower``: lower bracket per phenotype
     (default -1 for ``M7`` / ``M11``, -6 for ``M_imm``). The noise floor of an order-n interaction is
     ``tau * 2^(n - 2)`` (it has ``2^n`` terms; SPEC 7.6 derives ``tau`` for 4).
@@ -214,6 +238,9 @@ def epistasis_table(evals: pd.DataFrame, genotypes: pd.DataFrame, *, tau: float 
     lower = {"M11": -1.0, "M7": -1.0, "M_imm": -6.0, **dict(lower or {})}
     if evals.empty or genotypes.empty:
         return pd.DataFrame(columns=list(EPISTASIS_COLUMNS))
+    if "F_end" not in evals.columns:
+        raise ValueError("evals has no column F_end (functional mass at the STD horizon): eps_F of SPEC 7.6 "
+                         "cannot be computed from lnF = ln(F/F_wt) alone")
     ev, gindex, members = _prepare(evals, genotypes)
     loci_lists = [tuple(l) for l in genotypes["loci"]]
     lookup = {frozenset(l): i for i, l in enumerate(loci_lists)}
@@ -223,7 +250,7 @@ def epistasis_table(evals: pd.DataFrame, genotypes: pd.DataFrame, *, tau: float 
     member_arr = np.asarray(members, dtype=np.int64)
     present = _pivot(ev.assign(_one=1.0), gindex, members, "_one", 0.0) > 0.0
     invalid = _pivot(ev, gindex, members, "invalid", 0.0) > 0.0
-    lnF = np.maximum(_pivot(ev, gindex, members, "lnF", np.nan), math.log(f_floor))
+    lnF = np.log(np.maximum(_pivot(ev, gindex, members, "F_end", np.nan), f_floor))
     rule = np.zeros(present.shape)
     if "dx11_rule" in ev.columns:
         rule = _pivot(ev.assign(_rule=(ev["dx11_rule"].to_numpy(dtype=object) != "standard").astype(float)),
@@ -294,8 +321,8 @@ def _score_order(n: int, rows: np.ndarray, loci_lists: Sequence[tuple[str, ...]]
     lower_exact = (np.delete(cens, full, axis=1) == 0).all(axis=1)
     top = cens[:, full]
     decided = ((direction == 0)
-               | (lower_exact & (top == -1) & (klass == "synergistic"))
-               | (lower_exact & (top == 1) & np.isin(klass, ("suppressive", "sign"))))
+               | (lower_exact & (top == -1) & np.isin(klass, HARMFUL_CLASSES))
+               | (lower_exact & (top == 1) & np.isin(klass, ("suppressive", "sign_protective"))))
     klass = np.where(complete & ~decided, "censored", klass)
     klass = np.where(shared[rows][:, None] & complete, "dose_response", klass)
     klass = np.where(bad, "invalid", klass)
@@ -354,7 +381,10 @@ def summarize(eps: pd.DataFrame, evals: pd.DataFrame, genotypes: pd.DataFrame, *
     where its inequality settles the comparison. ``robust``: ``P_syn`` or ``P_res`` at least ``p_robust``, the
     modal class in at least ``class_agreement`` of the members, censored members at most ``max_censored_frac``.
     ``P_fail``: share of members with the event (``dx11``; ``dx7`` for ``M7``) at ``STD``; ``P_fail_single``:
-    the largest such share among the set's single loci.
+    the largest such share among the set's single loci. ``labels``: the quarantine and caveat labels of the
+    set's genotype (SPEC 9.6; ``genotypes.labels``), so that no table made from the summary can show a
+    quarantined, direction-only or calibrated-severity allele without saying so. ``P_sign_harmful``: share of members in which the pair is
+    ``sign_harmful`` (shown even where another class is the modal one).
     """
     if eps.empty:
         return pd.DataFrame(columns=list(SUMMARY_COLUMNS))
@@ -374,10 +404,12 @@ def summarize(eps: pd.DataFrame, evals: pd.DataFrame, genotypes: pd.DataFrame, *
     work["_cens"] = (cens != 0) | (work["class"].to_numpy(dtype=object) == "censored")
     work["_syn"] = (value < -relevance) & np.isin(cens, (0, -1))
     work["_res"] = (value > relevance) & np.isin(cens, (0, 1))
+    work["_harm"] = work["class"].to_numpy(dtype=object) == "sign_harmful"
     grouped = work.groupby(key, sort=True)
     out = grouped.agg(order=("order", "first"), basis=("basis", "first"), n_members=("member_id", "size"),
                       n_censored=("_cens", "sum"), P_syn=("_syn", "mean"), P_res=("_res", "mean"),
-                      P_synthetic=("synthetic", "mean"), definition_driven=("definition_driven", "any"))
+                      P_synthetic=("synthetic", "mean"), P_sign_harmful=("_harm", "mean"),
+                      definition_driven=("definition_driven", "any"))
     quant = grouped["_exact"].quantile([0.05, 0.5, 0.95]).unstack()
     out["q05"], out["median"], out["q95"] = quant[0.05], quant[0.5], quant[0.95]
     counts = work.groupby(key + ["class"], sort=True).size().rename("n").reset_index()
@@ -401,7 +433,8 @@ def summarize(eps: pd.DataFrame, evals: pd.DataFrame, genotypes: pd.DataFrame, *
     out["P_fail_single"] = [
         max((fail_of[ph].get(single_id.get(l, ""), np.nan) for l in loci_of[s]), default=np.nan)
         for s, ph in zip(set_ids, phen)]
-    for column, source in (("confidence", "min_mapping"), ("min_evidence", "min_evidence"), ("kinds", "kinds")):
+    for column, source in (("confidence", "min_mapping"), ("min_evidence", "min_evidence"), ("kinds", "kinds"),
+                           ("labels", "labels")):
         values = gen[source].to_dict() if source in gen.columns else {}
         out[column] = [values.get(s, "") for s in set_ids]
     out["robust"] = ((out["basis"] == "ensemble")
@@ -453,9 +486,9 @@ def candidate_tables(summary: pd.DataFrame, *, relevance: float = 0.25, p_robust
 
     ``"synthetic"``: every single locus fails in fewer than ``p_fail_single_max`` of the members and the set is a
     synthetic failure (it fails, its singles and every evaluated proper subset do not: SPEC 7.3 "minimal failing
-    set") in at least ``p_fail_set_min``; ``"synergy"``: modal class ``synergistic`` with a robust ``P_syn``;
-    ``"rescue"``: modal class ``buffering``, ``suppressive`` or ``sign`` with a robust ``P_res`` (``sign`` needs
-    no ``P_res``). Sets summarised over the nominal individual only (no ensemble) qualify on their nominal score
+    set") in at least ``p_fail_set_min``; ``"synergy"``: modal class ``synergistic`` or ``sign_harmful`` with a
+    robust ``P_syn``; ``"rescue"``: modal class ``buffering``, ``suppressive`` or ``sign_protective`` with a
+    robust ``P_res``. A modal sign class held by at least ``p_robust`` of the members qualifies by itself. Sets summarised over the nominal individual only (no ensemble) qualify on their nominal score
     beyond ``relevance`` and keep ``robust = False``. Nothing is filtered by locus kind: control loci must stay
     out by their scores (test C02).
     """
@@ -464,11 +497,12 @@ def candidate_tables(summary: pd.DataFrame, *, relevance: float = 0.25, p_robust
     s = summary[summary["phenotype"] == phenotype]
     nominal = s["basis"] == "nominal"
     synthetic = s[(s["P_fail_single"] < p_fail_single_max) & (s["P_synthetic"] >= p_fail_set_min)]
+    agreed = nominal | (s["class_freq"] >= p_robust)
     called_syn = (s["robust"] & (s["P_syn"] >= p_robust)) | (nominal & (s["nominal_eps"] < -relevance))
-    synergy = s[called_syn & (s["class_mode"] == "synergistic")]
+    synergy = s[(called_syn & s["class_mode"].isin(HARMFUL_CLASSES)) | ((s["class_mode"] == "sign_harmful") & agreed)]
     called_res = (s["robust"] & (s["P_res"] >= p_robust)) | (nominal & (s["nominal_eps"] > relevance))
-    is_sign = (s["class_mode"] == "sign") & (nominal | (s["class_freq"] >= p_robust))
-    rescue = s[(called_res & s["class_mode"].isin(_POSITIVE_CLASSES)) | is_sign]
+    rescue = s[(called_res & s["class_mode"].isin(PROTECTIVE_CLASSES))
+               | ((s["class_mode"] == "sign_protective") & agreed)]
     return {
         "synthetic": synthetic.sort_values(["P_fail", "median", "set_id"], ascending=[False, True, True],
                                            kind="stable", ignore_index=True),

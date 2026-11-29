@@ -73,7 +73,7 @@ def test_shared_constants():
     assert len(set(STANDARD_RECORDS)) == len(STANDARD_RECORDS)
     assert {"G_fast", "I_fast", "B", "Id", "C", "Sec11", "h", "rho"} <= set(STANDARD_RECORDS)
     # the evals columns of SPEC 7.9
-    assert EVAL_STD_KEYS == ("t_dx7", "t_dx11", "lnF", "L_death_30", "L_death_45", "L_death_60", "L_dediff_30",
+    assert EVAL_STD_KEYS == ("t_dx7", "t_dx11", "lnF", "F_end", "L_death_30", "L_death_45", "L_death_60", "L_dediff_30",
                              "L_dediff_45", "L_dediff_60", "L_func_30", "L_func_45", "L_func_60", "D_cum",
                              "G_fast_1y", "G_fast_end", "I_fast_1y", "A1c_end", "hypo", "class")
     assert EVAL_FLAG_KEYS == ("clipped", "extrapolated", "nonmonotone", "n_fallback", "invalid")

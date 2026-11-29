@@ -27,7 +27,8 @@ from .. import rng as _rng
 from ..params import ParamRegistry, ParamSet
 
 __all__ = [
-    "EFFECT_KINDS", "LOCUS_KINDS", "ZYGOSITIES", "CONTROL_KINDS", "IMMUNE_MODULES", "WILD_TYPE_ID", "NOMINAL_MEMBER",
+    "EFFECT_KINDS", "LOCUS_KINDS", "ZYGOSITIES", "CONTROL_KINDS", "LABEL_KINDS", "IMMUNE_MODULES", "WILD_TYPE_ID",
+    "NOMINAL_MEMBER",
     "ParamEffect", "ScreenLocus", "LocusDraws", "Composed",
     "as_locus", "locus_gene", "canonical_set", "genotype_id", "shared_params",
     "enumerate_sets", "count_sets", "zygosity_states", "parameter_loci", "dose_response_loci",
@@ -40,6 +41,9 @@ EFFECT_KINDS: tuple[str, ...] = ("scale", "shift", "set")
 #: negative controls (7.7); dose = a point of a single-parameter dose-response curve (6.4).
 LOCUS_KINDS: tuple[str, ...] = ("gene", "param", "environment", "sham", "decoy", "dose")
 CONTROL_KINDS: tuple[str, ...] = ("sham", "decoy")
+#: Quarantine and caveat labels of SPEC 9.6 a locus may carry (the caveat kinds of the gene catalog). They travel
+#: with every genotype into the ``genotypes`` and ``summary`` tables (SPEC 7.9).
+LABEL_KINDS: tuple[str, ...] = ("quarantined", "direction_only", "calibrated_severity")
 ZYGOSITIES: tuple[str, ...] = ("het", "hom")
 #: Modules whose loci make a genotype run the ``IMM`` ladder (SPEC 7.2 step 3).
 IMMUNE_MODULES: tuple[str, ...] = ("immune_interface", "apoptosis")
@@ -82,8 +86,9 @@ class ScreenLocus:
 
     ``gene`` is the exclusivity group: two loci with the same ``gene`` never share a set. ``effects`` are the
     median effects of this state; ``alt_effects`` those of the other zygosity state (for :func:`zygosity_states`).
-    ``source`` keeps the object the locus was adapted from (e.g. a catalog ``Locus``) for backends that compose
-    through the gene layer; it takes no part in equality.
+    ``labels`` are the locus's quarantine and caveat labels (:data:`LABEL_KINDS`, SPEC 9.6). ``source`` keeps the
+    object the locus was adapted from (e.g. a catalog ``Locus``) for backends that compose through the gene layer;
+    it takes no part in equality.
     """
 
     gene: str
@@ -97,6 +102,7 @@ class ScreenLocus:
     mapping_confidence: str = ""
     flip_prob: float = 0.0
     alt_effects: tuple[ParamEffect, ...] | None = None
+    labels: tuple[str, ...] = ()
     source: Any = field(default=None, compare=False, hash=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -111,6 +117,10 @@ class ScreenLocus:
         object.__setattr__(self, "effects", tuple(self.effects))
         if self.alt_effects is not None:
             object.__setattr__(self, "alt_effects", tuple(self.alt_effects))
+        unknown = set(self.labels) - set(LABEL_KINDS)
+        if unknown:
+            raise ValueError(f"{self.allele}: labels {sorted(unknown)} are not among {LABEL_KINDS}")
+        object.__setattr__(self, "labels", tuple(k for k in LABEL_KINDS if k in self.labels))
 
     @property
     def id(self) -> str:
@@ -165,9 +175,10 @@ def as_locus(obj: Any) -> ScreenLocus:
 
     Read attributes (first one present wins): gene ``gene``; allele ``allele_id`` / ``allele`` / ``id``; zygosity
     ``zygosity`` / ``screen_zygosity``; ``module``; ``kind``; allele class ``allele_class`` / ``class_``; evidence
-    ``evidence_grade`` / ``evidence``; ``mapping_confidence``; ``sign_flip_prob`` / ``flip_prob``; ``effects`` (an
-    iterable of objects with ``param``, ``kind``, ``value`` and optionally ``gsd``; other shapes are ignored, the
-    gene layer then composes). The adapted object is kept in ``ScreenLocus.source``.
+    ``evidence_grade`` / ``evidence``; ``mapping_confidence``; ``sign_flip_prob`` / ``flip_prob``; ``labels``
+    (quarantine and caveat kinds, SPEC 9.6); ``effects`` (an iterable of objects with ``param``, ``kind``,
+    ``value`` and optionally ``gsd``; other shapes are ignored, the gene layer then composes). The adapted object
+    is kept in ``ScreenLocus.source``.
     """
     if isinstance(obj, ScreenLocus):
         return obj
@@ -187,7 +198,8 @@ def as_locus(obj: Any) -> ScreenLocus:
         allele_class=_text(_attr(obj, "allele_class", "class_")),
         evidence=_text(_attr(obj, "evidence_grade", "evidence")),
         mapping_confidence=_text(_attr(obj, "mapping_confidence")),
-        flip_prob=float(_attr(obj, "sign_flip_prob", "flip_prob", default=0.0)), source=obj)
+        flip_prob=float(_attr(obj, "sign_flip_prob", "flip_prob", default=0.0)),
+        labels=tuple(_attr(obj, "labels", default=()) or ()), source=obj)
 
 
 def locus_gene(locus: Any) -> str:

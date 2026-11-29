@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
-from scipy.optimize import curve_fit
+from scipy.optimize import brentq, curve_fit
 
 import betacell
 from betacell.fast import exocytosis, reduced
@@ -106,27 +106,31 @@ def random_mods(n: int, k: int, rng: np.random.Generator) -> FastMods:
 # ---------------------------------------------------------------------------------------------------------------------
 TABLE_G = (3.0, 5.0, 7.0, 9.0, 11.0, 16.7, 25.0)
 #: Full table of SPEC 4.1: quantity -> values at TABLE_G. ``o`` is printed with three significant figures.
+#: Values of the validation prototype with the transporter balance (R1) solved to convergence (SPEC 8.4.1). With the
+#: prototype's two fixed-point passes eleven entries were one to three units of the last digit higher or lower:
+#: human PF(9) 0.831, GF(7) 0.2895, GF(9) 0.6103; mouse o(7) 5.63e-2, o(11) 3.06e-3, amp(11) 6.84, eta(9) 0.7662,
+#: GF(7) 0.1556, GF(9) 0.6867, GF(11) 1.4273, GF(16.7) 3.0000.
 TABLE = {
     "human": {
         "J": (0.156, 0.301, 0.429, 0.531, 0.611, 0.754, 0.853),
         "o": (0.291, 3.83e-2, 5.14e-3, 1.01e-3, 2.82e-4, 2.84e-5, 5.87e-6),
-        "PF": (0.007, 0.225, 0.574, 0.831, 0.956, 0.993, 0.994),
+        "PF": (0.007, 0.225, 0.574, 0.830, 0.956, 0.993, 0.994),
         "c": (0.061, 0.103, 0.169, 0.218, 0.242, 0.249, 0.249),
         "c_er": (134.4, 199.7, 304.0, 380.6, 418.0, 429.1, 429.6),
         "amp": (1.14, 2.74, 5.92, 8.44, 9.89, 11.43, 11.99),
         "eta": (0.5963, 0.7130, 0.8005, 0.8369, 0.8502, 0.8537, 0.8539),
-        "GF": (0.0114, 0.0568, 0.2895, 0.6103, 0.8311, 1.0000, 1.0504),
+        "GF": (0.0114, 0.0568, 0.2894, 0.6102, 0.8311, 1.0000, 1.0504),
         "Tr": (0.120, 0.422, 0.670, 0.792, 0.852, 0.916, 0.940),
     },
     "mouse": {
         "J": (0.153, 0.298, 0.426, 0.530, 0.612, 0.759, 0.860),
-        "o": (0.824, 0.317, 5.63e-2, 1.12e-2, 3.06e-3, 2.90e-4, 5.76e-5),
+        "o": (0.824, 0.317, 5.64e-2, 1.12e-2, 3.07e-3, 2.90e-4, 5.76e-5),
         "PF": (0.000, 0.003, 0.129, 0.406, 0.628, 0.942, 0.989),
         "c": (0.060, 0.061, 0.084, 0.137, 0.179, 0.239, 0.248),
         "c_er": (132.5, 133.3, 170.9, 253.7, 320.2, 413.9, 427.9),
-        "amp": (1.04, 1.61, 3.19, 5.18, 6.84, 9.30, 10.45),
-        "eta": (0.5900, 0.5929, 0.6729, 0.7662, 0.8094, 0.8488, 0.8534),
-        "GF": (0.0424, 0.0436, 0.1556, 0.6867, 1.4273, 3.0000, 3.5480),
+        "amp": (1.04, 1.61, 3.19, 5.18, 6.83, 9.30, 10.45),
+        "eta": (0.5900, 0.5929, 0.6729, 0.7661, 0.8094, 0.8488, 0.8534),
+        "GF": (0.0424, 0.0436, 0.1555, 0.6865, 1.4270, 2.9999, 3.5480),
         "Tr": (0.117, 0.414, 0.665, 0.791, 0.853, 0.917, 0.941),
     },
 }
@@ -135,7 +139,7 @@ TABLE_UNIT = {"J": 1e-3, "PF": 1e-3, "c": 1e-3, "c_er": 0.1, "amp": 0.01, "eta":
 #: Behaviour table of SPEC 4.1 (wild-type modifiers, inc = 0).
 BEHAVIOUR_G = (3.0, 4.0, 5.0, 7.0, 9.0, 11.0, 15.0, 20.0, 25.0)
 BEHAVIOUR = {
-    "human": dict(PF=(0.007, 0.062, 0.225, 0.574, 0.831, 0.956, 0.991, 0.994, 0.994), c=(0.061, 0.249),
+    "human": dict(PF=(0.007, 0.062, 0.225, 0.574, 0.830, 0.956, 0.991, 0.994, 0.994), c=(0.061, 0.249),
                   c_er=((134.0, 1.0), (418.0, 1.0)), EC50=8.48, n=4.96, ratio=87.6, incretin=(1.004, 1.711),
                   threshold=3.90),
     "mouse": dict(PF=(0.000, 0.001, 0.003, 0.129, 0.406, 0.628, 0.893, 0.977, 0.989), c=(0.060, 0.239),
@@ -197,8 +201,10 @@ def test_behaviour_table_secretion_dose_response(p, profile):
     assert printed(ec50, exp["EC50"], 1e-2) and printed(n, exp["n"], 1e-2), (ec50, n)
     g3, g167 = one(3.0, p)["GF"], one(16.7, p)["GF"]
     assert printed(g167 / g3, exp["ratio"], 0.1)
-    # fast.isr_scale is the derived constant that sets GF(16.7 mM) to 1 (human) / 3 (mouse) granules/min/cell
-    assert g167 == pytest.approx({"human": 1.0, "mouse": 3.0}[profile], abs=5e-5)
+    # fast.isr_scale is the derived constant that sets GF(16.7 mM) to 1 (human) / 3 (mouse) granules/min/cell; it
+    # was derived with the two-pass (R1) and is not re-derived (a unit choice): the converged (R1) gives 0.999985
+    # and 2.99991 (validation prototype with the converged balance)
+    assert g167 == pytest.approx({"human": 0.999985, "mouse": 2.99991}[profile], abs=5e-6)
 
 
 def test_secretion_dose_response_across_profiles(p_human, p_mouse):
@@ -438,15 +444,44 @@ def test_helper_functions():
     np.testing.assert_allclose(softplus(x, 0.5) - softplus(-x, 0.5), x, atol=1e-14)     # sp(x) = x + sp(-x)
 
 
+def brent_glucose(G: float, row: ParamSet) -> float:
+    """Independent solve of the transporter balance of one row (scalar ``math``, ``scipy.optimize.brentq`` on the
+    inside occupancy): the root ``G_i`` of ``V_glut [G/(K + G) - G_i/(K + G_i)] = J(G_i)`` with ``J`` of (R2)."""
+    s = lambda name: row.scalar(name)
+    K, V, n, K_GK, v_HK, K_HK = (s("fast.K_glut"), s("fast.V_glut"), s("fast.n_GK"), s("fast.K_GK"), s("fast.v_HK"),
+                                 s("fast.K_HK"))
+    scale = s("fast.v_GK") * (1.0 - s("fast.phi_G6PC2")) / (1.0 - s("fast.phi_ref"))
+    occupancy = G / (K + G)
+
+    def residual(a: float) -> float:
+        x = K * a / (1.0 - a)
+        return a + (scale * x ** n / (K_GK ** n + x ** n) + v_HK * x / (K_HK + x)) / V - occupancy
+
+    if G == 0.0:
+        return 0.0
+    a = brentq(residual, 0.0, occupancy, xtol=1e-300, rtol=8.9e-16, maxiter=500)
+    return K * a / (1.0 - a)
+
+
+def two_pass_glucose(G: float, row: ParamSet) -> float:
+    """(R1) as it was before SPEC 8.4.1: two fixed-point passes from ``G_i = G`` (wild-type (R2))."""
+    K, V = row.scalar("fast.K_glut"), row.scalar("fast.V_glut")
+    G_i = G
+    for _ in range(2):
+        a = min(max(G / (K + G) - float(hill(G_i, 8.0, 1.7)) / V, 0.0), 0.999)
+        G_i = K * a / (1.0 - a)
+    return G_i
+
+
 def test_transport_and_glucokinase_stages(p, profile):
     G = np.array([[1.0, 3.0, 5.0, 8.0, 16.7, 30.0]])
     G_i = intracellular_glucose(G, p)
     J = gk_flux(G_i, p)
     np.testing.assert_array_equal(J, at(G[0], p).J[:, 0, 0][None, :])
-    # (R1): transport in balance with phosphorylation, V_glut [G/(K+G) - G_i/(K+G_i)] = J(G_i), after two passes
+    # (R1): transport in balance with phosphorylation, V_glut [G/(K+G) - G_i/(K+G_i)] = J(G_i)
     K_glut, V_glut = p.scalar("fast.K_glut"), p.scalar("fast.V_glut")
     balance = V_glut * (G / (K_glut + G) - G_i / (K_glut + G_i))
-    np.testing.assert_allclose(balance, J, rtol=2e-3)
+    np.testing.assert_allclose(balance, J, rtol=1e-6)
     assert np.all(G_i < G) and np.all(G_i > 0.85 * G)                       # transport far above phosphorylation
     # wild type: J = v_GK hill(G_i); without a transport limit J = hill(G)
     np.testing.assert_allclose(J, hill(G_i, 8.0, 1.7), rtol=1e-15)
@@ -457,6 +492,90 @@ def test_transport_and_glucokinase_stages(p, profile):
     hk = p.replace({"fast.v_HK": 0.15})
     np.testing.assert_allclose(gk_flux(G, hk) - gk_flux(G, p), 0.15 * G / (0.05 + G), rtol=1e-12)
     assert gk_flux(0.0, hk)[0, 0] == 0.0 and intracellular_glucose(0.0, p)[0, 0] == 0.0
+    assert gk_flux(-1.0, hk)[0, 0] == 0.0 and intracellular_glucose(-1.0, p)[0, 0] == 0.0
+    assert np.isnan(intracellular_glucose(np.nan, p)[0, 0])
+
+
+#: Glucose levels (mM) of the convergence tests: the solver's range ``num.G_lo .. num.G_hi`` and the table levels.
+R1_LEVELS = (0.3, 1.0, 3.0, 5.0, 7.0, 11.0, 16.7, 25.0, 40.0, 80.0)
+
+
+@pytest.mark.parametrize("fold", [1.4, 1.0, 0.7, 0.5, 0.2, 0.05, 0.01])
+def test_r1_is_the_converged_root_for_any_transport_capacity(p, profile, fold):
+    """SPEC 8.4.1: (R1) is solved to ``num.glut_tol`` for every ``fast.V_glut``, not only for transport far above
+    phosphorylation. ``fold`` covers the catalog (HNF1A x0.7, SLC2A2 x0.5 het / x0.05 hom) and the hard bound."""
+    row = p.scale({"fast.V_glut": fold})
+    assert row.scalar("fast.V_glut") == 50.0 * fold
+    got = intracellular_glucose(np.array([R1_LEVELS]), row)[0]
+    exact = np.array([brent_glucose(G, row) for G in R1_LEVELS])
+    np.testing.assert_allclose(got, exact, rtol=2.0 * row.scalar("num.glut_tol"))
+    two_pass = np.array([two_pass_glucose(G, row) for G in R1_LEVELS])
+    excess = two_pass / exact - 1.0                     # the two passes end above the root (too much glucose)
+    assert np.all(excess > 0.0)
+    if fold == 1.0:                                     # wild type: 7e-5 at most, the size of the SPEC 4.1 updates
+        assert 5e-5 < excess.max() < 1e-4
+    if fold >= 0.5:                                     # the regime the regression values were produced in
+        assert excess.max() < 6e-4
+    if fold == 0.05:                                    # SLC2A2_lof hom: 8-50% too much glucose from 5 to 25 mM
+        physiological = np.array([5.0 <= G <= 25.0 for G in R1_LEVELS])
+        assert excess[physiological].min() > 0.08 and excess.max() > 0.5
+        assert np.all(got[physiological] < 0.93 * two_pass[physiological])
+
+
+def test_r1_converges_over_the_parameter_box_and_on_every_solver_path(reg, rng):
+    """Random rows inside the hard bounds (SPEC 4.1 table), glucose over the solver's range: the public map equals
+    an independent Brent solve; forcing every element through the bisection fall-back (no Newton steps) and
+    through Newton alone (no fall-back needed for the wild type) gives the same root."""
+    n = 1500
+    p = random_params(reg, n, rng, keep=0.3)
+    G = np.exp(rng.uniform(np.log(0.3), np.log(80.0), (n, 1)))
+    G[:25] = 0.0
+    got = intracellular_glucose(G, p)[:, 0]
+    exact = np.array([brent_glucose(float(G[i, 0]), p.take([i])) for i in range(n)])
+    tol = p.scalar("num.glut_tol")
+    np.testing.assert_allclose(got, exact, rtol=2.0 * tol, atol=0.0)
+    assert np.all(got[:25] == 0.0) and np.all(got <= G[:, 0])
+    bisect_only = p.replace({"num.glut_newton": 0.0, "num.glut_newton_extra": 0.0})
+    np.testing.assert_allclose(intracellular_glucose(G, bisect_only)[:, 0], exact, rtol=1e-12)
+    # the hard corner found while choosing the solver: Newton alone cycles here, the bisection settles it
+    corner = reg.defaults().replace({"fast.V_glut": 1.0544, "fast.K_glut": 1.2606, "fast.v_GK": 2.4436,
+                                     "fast.K_GK": 2.6645, "fast.n_GK": 2.7003})
+    assert intracellular_glucose(10.4123, corner)[0, 0] == pytest.approx(brent_glucose(10.4123, corner), rel=2 * tol)
+    # the wild type needs neither the extra Newton steps nor the bisection
+    wild = reg.defaults()
+    newton_only = wild.replace({"num.glut_newton_extra": 0.0, "num.glut_bisect": 0.0})
+    levels = np.array([R1_LEVELS])
+    np.testing.assert_array_equal(intracellular_glucose(levels, newton_only), intracellular_glucose(levels, wild))
+
+
+def test_r1_rows_on_different_solver_paths_are_bitwise_independent_of_their_batch(reg, rng):
+    """N07 for the transport stage: rows that stop after the first Newton steps, rows that take the extra steps and
+    rows that end in the bisection share a batch; each equals its value alone and in another batch."""
+    folds = np.array([1.0, 0.7, 0.05, 0.01, 1.0, 0.02, 0.3, 1.4, 0.012, 1.0])
+    n = folds.size * 40
+    p = reg.defaults().tile(n).replace({"fast.V_glut": 50.0 * np.tile(folds, 40),
+                                        "fast.v_GK": rng.uniform(0.5, 3.0, n)})
+    ref = wild_type_ref(reg.defaults()).tile(n)
+    mods = random_mods(n, 1, rng)
+    G = rng.uniform(0.3, 40.0, (2, n, 1))
+    full = tier_r(G, p, mods, INC, ref)
+    for rows in ([0], [3], [8], [2, 3, 8, 9], list(range(n - 1, -1, -7))):
+        part = tier_r(G[:, rows], p.take(rows), FastMods(*(m[rows] for m in mods)), INC, ref.take(rows))
+        for name in FIELDS:
+            np.testing.assert_array_equal(getattr(part, name), getattr(full, name)[:, rows], err_msg=name)
+    G_i = intracellular_glucose(G, p)
+    for i in (0, 2, 3, 8):
+        np.testing.assert_array_equal(intracellular_glucose(G[:, [i]], p.take([i])), G_i[:, [i]])
+
+
+def test_r1_monotone_in_glucose_and_capacity(p):
+    grid = np.linspace(0.0, 80.0, 1601)[None, :]
+    previous = np.zeros(grid.shape[1])
+    for fold in (0.01, 0.05, 0.2, 0.5, 1.0, 1.4):
+        G_i = intracellular_glucose(grid, p.scale({"fast.V_glut": fold}))[0]
+        assert np.all(np.diff(G_i) > 0.0) and np.all(G_i[1:] > previous[1:])       # more capacity, more glucose
+        previous = G_i
+    assert np.all(previous <= grid[0])
 
 
 def test_katp_stage(p):
@@ -670,7 +789,7 @@ def test_shared_columns_give_the_same_bits_as_per_row_columns(reg, rng):
     n = 300
     shared = reg.defaults().tile(n)
     per_row = shared.replace({name: np.full(n, reg[name].default) for name in reg.namespace("fast")}
-                             | {name: np.full(n, reg[name].default) for name in ("num.exp_clip", "num.glut_a_max")})
+                             | {"num.exp_clip": np.full(n, reg["num.exp_clip"].default)})
     assert shared["fast.kappa"].strides[0] == 0 and per_row["fast.kappa"].strides[0] != 0
     ref = wild_type_ref(reg.defaults(), 3).tile(n)
     mods = random_mods(n, 3, rng)

@@ -62,9 +62,11 @@ STANDARD_RECORDS: tuple[str, ...] = (
 
 #: Keys of ``EvalResult.std`` (scenario ``STD``; SPEC 5.5 and the ``evals`` table of 7.9), each ``(N,)``.
 #: ``hypo`` is bool, ``class`` is a string array with values from :data:`OUTCOME_CLASSES`; ``t_dx7`` / ``t_dx11``
-#: are years since t = 0 with NaN = no event before the horizon.
+#: are years since t = 0 with NaN = no event before the horizon. ``lnF`` is ``ln(F / F_wt)`` at the horizon;
+#: ``F_end`` is the functional mass ``F = SUM_k B_k Id_k`` itself (fraction of the reference adult cell number),
+#: which ``eps_F`` floors before taking the logarithm (SPEC 7.6).
 EVAL_STD_KEYS: tuple[str, ...] = (
-    "t_dx7", "t_dx11", "lnF",
+    "t_dx7", "t_dx11", "lnF", "F_end",
     "L_death_30", "L_death_45", "L_death_60",
     "L_dediff_30", "L_dediff_45", "L_dediff_60",
     "L_func_30", "L_func_45", "L_func_60",

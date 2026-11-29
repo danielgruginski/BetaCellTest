@@ -199,8 +199,10 @@ Inputs: extracellular glucose `G` (mM); incretin state `inc` (0 fasting, 1 fed);
 Output record `FastOut` (all arrays): `J, J_raw, J_m, o, PF, c, c_er, GF, ISR, Tr, amp, eta`.
 
 ```
-(R1)  transport     G_i from two fixed-point passes starting at G_i = G:
-                    a = clip( G/(K_glut + G) - J(G_i)/V_glut , 0, 0.999 ) ;  G_i = K_glut a/(1 - a)
+(R1)  transport     G_i is the root in [0, G] of the transporter balance
+                    V_glut [ G/(K_glut + G) - G_i/(K_glut + G_i) ] = J(G_i)        (J of (R2); unique root)
+                    CORRECTED (8.4.1): solved to convergence. Before, "two fixed-point passes starting at
+                    G_i = G: a = clip( G/(K_glut + G) - J(G_i)/V_glut , 0, 0.999 ) ; G_i = K_glut a/(1 - a)".
 (R2)  GK flux       J = v_GK (1 - phi_G6PC2)/(1 - phi_ref) hill(G_i, K_GK, n_GK) + v_HK G_i/(K_HK + G_i)
 (R3)  signal        J_raw = J m_ox ;   J_m = max(J_raw + gamma, 0)
 (R4)  K(ATP)        o    = 1 / ( 1 + exp( kappa (J_m - J_half) ) / f_ATP^nK )        (exponent clipped to [-50, 50])
@@ -245,6 +247,30 @@ are NOT recomputed when a genotype changes `fast.K_GK` or `fast.v_GK`. `o_th` th
 threshold" of the member; it contains neither `f_ATP` nor `gbar_KATP`. Recomputing them per genotype would make a
 `K_GK` allele move the threshold conductance and the biosynthesis half-point together with the flux, which cancels
 most of its effect.
+
+**Solving (R1)** `ASSUMED` (numerics; `num.glut_newton` 2, `num.glut_newton_extra` 4, `num.glut_tol` 1e-8,
+`num.glut_bisect` 60). Unknown: the inside occupancy `a = G_i/(K_glut + G_i)` in `[0, occ]`, `occ = G/(K_glut + G)`;
+residual `g(a) = a + J(G_i(a))/V_glut - occ`, increasing with `dg/da >= 1`, `g(0) <= 0 <= g(occ)`. With
+`G_i = K_glut a/(1 - a)` both terms of (R2) are sigmoids of `ln G_i`, so
+`dg/da = 1 + [ n_GK s h (1 - h) + v_HK hk (1 - hk) ] / (V_glut a (1 - a))` (`s` the prefactor of (R2), `h`, `hk`
+the saturations of glucokinase and hexokinase). Every element takes `glut_newton` Newton steps from `a = occ`
+(clipped to `[0, occ]`), then (R2) is evaluated at the result; because `dg/da >= 1` the root is within `|g|` of
+`a`, so `|g| <= glut_tol a (1 - a)` bounds the relative error of `G_i` by `glut_tol`. Elements that do not meet
+it take `glut_newton_extra` more Newton steps, and those still outside the tolerance are bisected
+(`glut_bisect` halvings of `[0, occ]`). Which path an element takes depends on its own values only, so batch
+independence stays bitwise (N07). Measured (implementation, 4000 glucose levels from 0.3 to 80 mM per case): the
+wild type and every row with `V_glut` x0.7 or more stop after the two steps (relative error of `G_i` at most
+3.5e-10 human, 1.9e-11 mouse at x1; 3.8e-9 at x0.7); x0.5 and x0.2 need one extra step at some glucose levels,
+x0.05 one or two; at the hard bound x0.01 (`V_glut` 0.5) 4% (human) to 26% (mouse) of the levels reach the
+bisection, as do corners of the bounds box (for example `V_glut` 1.05, `K_glut` 1.26, `v_GK` 2.44, `K_GK` 2.66,
+`n_GK` 2.70 at 10.4 mM, where Newton alone cycles). Against an independent Brent solve the map agrees to 2e-8 on
+1500 random rows of the bounds box. Cost: Tier R 0.18-0.20 us per (row, operating point) in batches of 4000,
+against 0.165-0.19 us with the two passes in the same session (+10-20%).
+**Why the two passes had to go**: they end above the root, i.e. with too much intracellular glucose. For the wild
+type the excess is small but not zero (`G_i` up to 7e-5 too high, `J` up to 4e-5 human / 7e-5 mouse); for
+`V_glut` x0.05 (`SLC2A2_lof` hom) `G_i` was 8-50% too high between 5 and 25 mM, so that lesion was understated
+(fasting glucose at S = 1: 6.44 mM with two passes, 7.67 mM converged; 8.4.1). Tier F's optional front end (4.2)
+solves the same balance by `glut_bisect` bisection steps.
 
 What each stage is and where genes enter:
 - (R2) glucokinase rate law of the author file `SRC-FILE+`. `phi_G6PC2` is the futile-cycle fraction; `phi_ref` is
@@ -296,7 +322,7 @@ What each stage is and where genes enter:
 | `fast.exo`, `fast.prime`, `fast.ca_sens` | 1, 1, 1 | rel. | 0.05-3 | gene handles (fusion machinery; priming; Ca sensor) |
 | `fast.q_ins`, `fast.proc` | 1, 1 | rel. | 0.1-2; 0.05-1.2 | gene handles |
 | `fast.K_C` | 0.3 | - | 0.05-2 | `ASSUMED` |
-| `fast.isr_scale` | 1/586.222 / 3/451.632 | - | derived | sets GF(16.7 mM) to 1 / 3 granules/min/cell `DERIVED` from perifusion digest + 1000 cells per islet `ASSUMED`; `CALIBRATED: recomputed for the new (R5)` (was 1/382 / 3/307); reproduced: 1.0000 / 3.0000 `RUN-V` |
+| `fast.isr_scale` | 1/586.222 / 3/451.632 | - | derived | sets GF(16.7 mM) to 1 / 3 granules/min/cell `DERIVED` from perifusion digest + 1000 cells per islet `ASSUMED`; `CALIBRATED: recomputed for the new (R5)` (was 1/382 / 3/307); reproduced: 1.0000 / 3.0000 `RUN-V` with the two-pass (R1); with the converged (R1) the same constant gives 0.999985 / 2.99991 and was not re-derived (it is a unit choice: it cancels against `kappa_I` and `GF_ref` in every other output) |
 | `fast.G_T`, `fast.T_min`, `fast.n_TJ` | 5.5, 0.04, 3 | mM, -, - | 3-9; 0.01-0.2; 1-6 | 25-fold span `SNIPPET`; half-maximal biosynthesis 5-7 mM `RECALLED` |
 | `fast.mt` | 1 | rel. | 0.2-1.3 | gene handle (mitochondrial genome / translation / coupling competence) |
 
@@ -304,25 +330,29 @@ Behaviour with these defaults (wild-type modifiers: `gamma = 0`, `m_ox = s_ER = 
 
 | Profile | PF at 3 / 4 / 5 / 7 / 9 / 11 / 15 / 20 / 25 mM | mean Ca 3 -> 16.7 mM | ER Ca 3 -> 11 mM | Hill fit of GF (1-30 mM): EC50, n | GF(16.7)/GF(3) | incretin fold at 3 / 11 mM |
 |---|---|---|---|---|---|---|
-| human | 0.007 / 0.062 / 0.225 / 0.574 / 0.831 / 0.956 / 0.991 / 0.994 / 0.994 | 0.061 -> 0.249 uM | 134 -> 418 uM | 8.48 mM, 4.96 | 87.6 | 1.004 / 1.711 |
+| human | 0.007 / 0.062 / 0.225 / 0.574 / 0.830 / 0.956 / 0.991 / 0.994 / 0.994 | 0.061 -> 0.249 uM | 134 -> 418 uM | 8.48 mM, 4.96 | 87.6 | 1.004 / 1.711 |
 | mouse | 0.000 / 0.001 / 0.003 / 0.129 / 0.406 / 0.628 / 0.893 / 0.977 / 0.989 | 0.060 -> 0.239 uM | 132.5 -> 320 uM | 12.16 mM, 4.85 | 70.8 | 1.000 / 1.663 |
 
 Full table (regression values for `tier_r`; the implementation must agree to the printed digits, last digit +-1;
-human / mouse):
+human / mouse). Values of the validation prototype with the converged (R1) `RUN-V` (rerun for 8.4.1). Eleven
+entries differ in the last digit(s) from the two-pass values printed before (human PF(9) 0.831, GF(7) 0.2895,
+GF(9) 0.6103; mouse o(7) 5.63e-2, o(11) 3.06e-3, amp(11) 6.84, eta(9) 0.7662, GF(7) 0.1556, GF(9) 0.6867, GF(11)
+1.4273, GF(16.7) 3.0000); all other entries, the Hill fit and the ratios are unchanged to the printed digits:
 
 | G (mM) | J | o | PF | c (uM) | c_er (uM) | amp | eta | GF | Tr |
 |---|---|---|---|---|---|---|---|---|---|
 | 3 | 0.156 / 0.153 | 0.291 / 0.824 | 0.007 / 0.000 | 0.061 / 0.060 | 134.4 / 132.5 | 1.14 / 1.04 | 0.5963 / 0.5900 | 0.0114 / 0.0424 | 0.120 / 0.117 |
 | 5 | 0.301 / 0.298 | 3.83e-2 / 0.317 | 0.225 / 0.003 | 0.103 / 0.061 | 199.7 / 133.3 | 2.74 / 1.61 | 0.7130 / 0.5929 | 0.0568 / 0.0436 | 0.422 / 0.414 |
-| 7 | 0.429 / 0.426 | 5.14e-3 / 5.63e-2 | 0.574 / 0.129 | 0.169 / 0.084 | 304.0 / 170.9 | 5.92 / 3.19 | 0.8005 / 0.6729 | 0.2895 / 0.1556 | 0.670 / 0.665 |
-| 9 | 0.531 / 0.530 | 1.01e-3 / 1.12e-2 | 0.831 / 0.406 | 0.218 / 0.137 | 380.6 / 253.7 | 8.44 / 5.18 | 0.8369 / 0.7662 | 0.6103 / 0.6867 | 0.792 / 0.791 |
-| 11 | 0.611 / 0.612 | 2.82e-4 / 3.06e-3 | 0.956 / 0.628 | 0.242 / 0.179 | 418.0 / 320.2 | 9.89 / 6.84 | 0.8502 / 0.8094 | 0.8311 / 1.4273 | 0.852 / 0.853 |
-| 16.7 | 0.754 / 0.759 | 2.84e-5 / 2.90e-4 | 0.993 / 0.942 | 0.249 / 0.239 | 429.1 / 413.9 | 11.43 / 9.30 | 0.8537 / 0.8488 | 1.0000 / 3.0000 | 0.916 / 0.917 |
+| 7 | 0.429 / 0.426 | 5.14e-3 / 5.64e-2 | 0.574 / 0.129 | 0.169 / 0.084 | 304.0 / 170.9 | 5.92 / 3.19 | 0.8005 / 0.6729 | 0.2894 / 0.1555 | 0.670 / 0.665 |
+| 9 | 0.531 / 0.530 | 1.01e-3 / 1.12e-2 | 0.830 / 0.406 | 0.218 / 0.137 | 380.6 / 253.7 | 8.44 / 5.18 | 0.8369 / 0.7661 | 0.6102 / 0.6865 | 0.792 / 0.791 |
+| 11 | 0.611 / 0.612 | 2.82e-4 / 3.07e-3 | 0.956 / 0.628 | 0.242 / 0.179 | 418.0 / 320.2 | 9.89 / 6.83 | 0.8502 / 0.8094 | 0.8311 / 1.4270 | 0.852 / 0.853 |
+| 16.7 | 0.754 / 0.759 | 2.84e-5 / 2.90e-4 | 0.993 / 0.942 | 0.249 / 0.239 | 429.1 / 413.9 | 11.43 / 9.30 | 0.8537 / 0.8488 | 1.0000 / 2.9999 | 0.916 / 0.917 |
 | 25 | 0.853 / 0.860 | 5.87e-6 / 5.76e-5 | 0.994 / 0.989 | 0.249 / 0.248 | 429.6 / 427.9 | 11.99 / 10.45 | 0.8539 / 0.8534 | 1.0504 / 3.5480 | 0.940 / 0.941 |
 
 `PF` and `GF` are non-decreasing in glucose on a 0.5 mM grid from 1 to 30 mM in both profiles. Continuous activity
 at 25 mM (F05) is reproduced (0.99). Remaining soft miss: the human Hill coefficient of `GF` (4.96) sits at the upper
-edge of the F16 window (2-5). Cost: 0.15-0.17 us per (row, operating point) evaluation in batches of 8000 `RUN-V`.
+edge of the F16 window (2-5). Cost: 0.15-0.17 us per (row, operating point) evaluation in batches of 8000 `RUN-V`
+(two-pass (R1); 0.18-0.20 us with the converged (R1) in the implementation).
 
 ### 4.2 Fast layer, Tier F - reference ODE model (IOM 1.7 + Chen 2008 pools)
 
@@ -388,7 +418,7 @@ Additions (all `ASSUMED`, off or neutral by default): the transport / G6PC2 / HK
 quasi-steady state (`G_i` replaces `G`, the bracket of (R2) replaces the Hill term); `chi`; `g_bg`; multipliers on
 `gbar_KATP, k_tt, g_Ca, g_K, nu_SERCA, p_leak, r20, r30, k_p1` for the audit; and a named parameter set
 `secretion="gsis"` with `r3_bas = 0`, `r20 = 0.006` (Chen 2008 original values `SRC-FILE`). The published set gives a
-stimulated/basal ratio of only about 2.5 `RUN-P`.
+stimulated/basal ratio of only about 2.5 `RUN-P` (2.41 `RUN-V`, point 5 below).
 
 Numerics: `scipy.integrate.solve_ivp(method="LSODA", rtol=1e-6, atol=1e-9, max_step=200)` (ms); clamp the
 adenylate-kinase radicand and `FBP` at 0 as written; equilibrate 60 simulated minutes at 3 mM, then at each glucose
@@ -408,7 +438,7 @@ Regression values of the transcription (not validation) `RUN-V` (published param
 
 | G (mM) | PF | V range (mV) | cytosolic Ca mean [min, max] (uM) | ER Ca (uM) | microdomain Ca mean (uM) | ATP/ADP | `<J_PDH>/(2 J_GK)` | `ISR_F` | burst period (s) |
 |---|---|---|---|---|---|---|---|---|---|
-| 3 | 0.000 | -65.2..-61.6 (sub-threshold oscillation) | 0.058 [0.055, 0.061] | 134 | 0.240 | 2.01 | (not stationary over 30 min) | 50.3 | - |
+| 3 | 0.000 | -65.2..-61.6 (sub-threshold oscillation) | 0.058 [0.055, 0.061] | 134 | 0.239 | 2.01 | (not stationary over 30 min: 1.04) | 54.9 | - |
 | 3.5 | 0.000 | -65.2..-61.2 | 0.059 | 138 | 0.244 | 2.03 | 0.98 | 58.0 | - |
 | 4 | **0.079** | -66.9..-20.9 | 0.069 [0.056, 0.149] | 189 | 0.306 | 2.00 | 0.97 | 68.6 | 2 bursts in 30 min |
 | 4.5 | 0.000 | -63.4 (steady) | 0.059 | 142 | 0.249 | 2.07 | 1.000 | 64.6 | - |
@@ -425,6 +455,15 @@ Regression values of the transcription (not validation) `RUN-V` (published param
 | 16.7 | 0.332 | same | 0.122 [0.080, 0.187] | 470 | 0.541 | 2.03 | **0.94** | 132.1 | 226 |
 | 20 | 0.333 | same | 0.122 [0.080, 0.188] | 472 | 0.542 | 2.03 | **0.89** | 132.6 | - |
 | 25 | 0.333 | same | 0.122 [0.080, 0.188] | 473 | 0.543 | 2.03 | **0.84** | 132.8 | - |
+
+Footnote to the 3 mM row (corrected, 8.4.1). The row is now the stated protocol like every other row: 60 min
+equilibration at 3 mM from the file's initial conditions, then 80 min at 3 mM, last 30 min (prototype `tierF.py
+level 3.0 80` and the implementation agree: microdomain Ca 0.2386, ATP/ADP 2.006, `ISR_F` 54.91). The values
+printed before (microdomain Ca 0.240, `ISR_F` **50.3**) were the 30-60 min window of the equilibration run itself,
+in which the granule pools are still filling from the file's initial conditions; PF, the voltage range, cytosolic
+and ER Ca are the same in both windows. In a 1060-min run at 3 mM every 30-min window that starts after 140 min
+gives `ISR_F` 55.3-56.4, mean 55.9 (the sub-threshold oscillation never becomes stationary, so the 30-min mean
+keeps moving by about 1%), i.e. 54.9 is within 3% of the long-run basal rate and 50.3 was 10% below it.
 
 What these runs establish about the published model (all `RUN-V`; none of it is a transcription error - the
 transcription was checked term by term against the author file):
@@ -447,8 +486,9 @@ transcription was checked term by term against the author file):
    secretion" behaviour the source file was published for, and it makes PF non-monotone in glucose. The Tier F
    threshold metric of F02 is therefore defined as **the lowest glucose above which PF > 0.05 at every higher tested
    level** (6 mM here), not "the lowest glucose with PF > 0.05" (which returns 4 mM) `CALIBRATED: non-monotone PF`.
-5. Stimulated / basal secretion `ISR_F(16.7)/ISR_F(3)` = 2.6; ATP/ADP is nearly flat (1.96-2.11) across the whole
-   glucose range, i.e. the K(ATP) signal of this model is carried by the oscillation, not by the mean.
+5. Stimulated / basal secretion `ISR_F(16.7)/ISR_F(3)` = 132.1 / 54.9 = **2.41** (2.6 was computed with the
+   50.3 of the equilibration window; 2.34-2.39 against the long-run basal rate); ATP/ADP is nearly flat
+   (1.96-2.11) across the whole glucose range, i.e. the K(ATP) signal of this model is carried by the oscillation, not by the mean.
 
 Exact time-average identity to test: `<J_PDH> = 2 J_GK` within 2% for steady or periodic states between 4.5 and
 13 mM, averaged over an integer number of periods. Measured over a fixed 30-min window: within 0.3% at 4.5-5.5 and
@@ -757,8 +797,10 @@ Algorithm (all with `gamma = 0`, `m_ox = 1`, `s_ER = 1`, `C = 1`, `Bp = 1`, `X =
 8. `Sec11_ref = ISR(11 mM, inc = 0)` at the reference state (per cell); `O_ref` if the IAPP module is on.
 
 Reference constants with the defaults `RUN-V` (human / mouse; regression values, to the printed digits, last
-digit +-1):
-`kappa_I` 83706 / 65217; `J_th` 0.216 / 0.380; `K_TJ` 0.346; `J_set` 0.312 / 0.380; `T_ref` 0.446 / 0.586;
+digit +-1; prototype with the converged (R1), 8.4.1 - with the two-pass (R1) `kappa_I` was 83706 / 65217, a
+change of 1.2e-4 / 2.8e-4 that follows from `ISR(G_fast_ref)` falling by the same fraction; every other constant
+is unchanged to the printed digits):
+`kappa_I` 83716 / 65235; `J_th` 0.216 / 0.380; `K_TJ` 0.346; `J_set` 0.312 / 0.380; `T_ref` 0.446 / 0.586;
 `c_ref` 0.1082 / 0.0690 uM; `phiCa_ref` 0.657 / 0.488; `kap` 0.499 / 0.500; `att_ref` 0.500; `CHOP_ref` 0.0154;
 `R_ref` 0.0016; `Jsyn_ref` 0.499; `TX_ref` 0.269; `Prime_ref` 0.102; `I_ref` 6.79 / 5.46 uU/ml; `G_fed_ref`
 5.38 / 6.60 mM; `GF_ref` 0.085 / 0.087 granules/min. With these the reference individual stays at state 1 to
@@ -825,6 +867,27 @@ states at 40 years on the 12-level demand ladder agree with the fully explicit 0
 figures at 1, 2.5, 5 and 10-day steps; event times differ from that reference by at most (`t_dx7` / `t_dx11`)
 0.008 / 0.015 y at 1-day, 0.021 / 0.042 y at 2.5-day, **0.048 / 0.084 y at 5-day** and 0.093 / 0.179 y at 10-day
 steps (do not use 10) `RUN-V`.
+**These limits hold for the wild type on the demand ladder only.** Genotypes that fail at a fixed environment are
+less accurate (implementation, scenario `REF`, difference to the fully explicit 0.5-day run in years, `t_dx7` /
+`t_dx11`; K = 1, in brackets K = 3):
+
+| Genotype | explicit 0.5-day run (y) | 5-day steps | 2.5-day steps | 1-day steps |
+|---|---|---|---|---|
+| `WFS1_lof` hom | 14.58 / 14.93 | -0.130 / -0.112 (-0.110 / -0.085) | -0.041 / -0.037 (-0.027 / -0.023) | +0.001 / +0.003 |
+| `EIF2AK3_lof` hom | 2.51 / 6.86 | +0.122 / +0.137 (+0.133 / +0.140) | +0.060 / +0.062 (+0.064 / +0.071) | +0.023 / +0.022 |
+| `INS_misfold` het | 0.22 / 0.39 | +0.100 / +0.095 (+0.090 / +0.086) | +0.059 / +0.047 (+0.056 / +0.045) | +0.026 / +0.021 |
+| `m_frac` 0.25 | 22.01 / 22.61 | +0.084 / +0.103 (+0.082 / +0.110) | +0.049 / +0.055 (+0.048 / +0.062) | +0.026 / +0.026 |
+| `KCNJ11_gof_strong` het | 0.00 / 2.15 | 0 / +0.016 (0 / +0.027) | 0 / +0.010 (0 / +0.007) | 0 / +0.003 |
+
+With K = 7, the class count of the confirmation (same five genotypes, each against its own explicit K = 7 run):
+at 5-day steps -0.108 / -0.082, +0.134 / +0.140, +0.090 / +0.086, +0.082 / +0.108, 0 / +0.022; at 2.5-day steps
+-0.026 / -0.021, +0.066 / +0.064, +0.056 / +0.045, +0.048 / +0.060, 0 / +0.008.
+
+So an event time from a screen run (5-day steps) is known to **0.15 y** (largest measured error 0.140 y), and
+from the confirmation of a hit (2.5-day steps, 7.8) to **0.08 y** (largest measured 0.071 y: `EIF2AK3_lof` hom,
+`t_dx11`, K = 3); the error has either sign. Margins are not affected at this level (N03: 2.5
+and 5-day steps differ by less than 0.05). Event times quoted for a reported hit must be those of its
+confirmation run (`confirmation` table, 7.9), with this accuracy stated.
 Cost `RUN-V` (one core, per trajectory-step; a 40-year trajectory is 2920 steps): batch 4000: 5.8 us (K = 1), 11.4 us
 (K = 3), i.e. 17 ms and 33 ms per 40-year trajectory; batch 1000: 7.3 / 14.6 us; batch 100: 33 / 40 us; batch 10:
 270 / 280 us; a single row: 2.0-2.5 ms (6-7 s per trajectory). K = 3 costs 1.95x K = 1 at large batches.
@@ -905,9 +968,11 @@ per row and event, give resolution 0.5/16 = 0.03; (4) return the bracket midpoin
 | `hyperinsulinism` | `hypo` flag |
 
 ### 5.5 Metrics written per (genotype, member)
-`M7, M11, M_imm` with censor flags; at `STD`: `t_dx7`, `t_dx11` (censored at horizon), `ln F/F_wt`, the three loss
-components at ages 30, 45, 60, fasting glucose and insulin at 1 y and at the horizon, HbA1c estimate, `hypo`, class;
-diagnostics (`clipped`, `extrapolated`, `nonmonotone`, solver fallbacks, `invalid`).
+`M7, M11, M_imm` with censor flags; at `STD`: `t_dx7`, `t_dx11` (censored at horizon), `ln F/F_wt` (`lnF`) and
+the functional mass itself at the horizon (`F_end`, fraction of the reference adult cell number; needed by
+`eps_F`, 7.6), the three loss components at ages 30, 45, 60, fasting glucose and insulin at 1 y and at the
+horizon, HbA1c estimate, `hypo`, class; diagnostics (`clipped`, `extrapolated`, `nonmonotone`, solver fallbacks,
+`invalid`).
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -1036,6 +1101,32 @@ member (common random numbers: epistasis is computed on paired draws). Truncatio
 unless the sign flip fires (probability `sign_flip_prob`, one Bernoulli per allele and member): then `m -> 1/m`,
 `d -> -d`. `set` effects are not sampled. Scores come from a scrambled Sobol sequence (`scipy.stats.qmc.Sobol`)
 seeded from the run config.
+
+**Pairing of the scores with the members** (`sample_effect_draws(..., decorrelate=True)`, the default; 8.4.1).
+The Sobol design has two dimensions per allele (size score `z`, flip score `u`): 594 dimensions for the 297
+alleles of the packaged catalog, sampled at 64 points. Its low-order projections are far from independent at that
+size, so each allele's column is permuted over the members by an independent permutation (named stream
+`"effects"`, sub-stream 1): every allele keeps exactly its stratified Sobol scores (a Latin hypercube whose
+strata are the Sobol points), only the pairing between alleles changes. What this provides is assumption 11 of
+11.1 (independent effect-size uncertainty): without it the effect sizes of some allele pairs move together across
+the ensemble and bias exactly the per-pair summaries the screen reports (`P_syn`, quantiles of `eps`). Measured on
+the packaged catalog (43,956 allele pairs, seeds 0, 1, 2, 11; correlation `r` of the `z` scores of two alleles
+across the members):
+
+| Members | Design | pairs with abs(r) > 0.5 | largest abs(r) | rms r (independent draws: 1/sqrt(n - 1)) |
+|---|---|---|---|---|
+| 64 | raw Sobol rows (`decorrelate=False`) | 1273-1286 (2.9%) | 0.88-0.94 | 0.144-0.146 (0.126) |
+| 64 | default pairing | 0-2 (0.005% at most) | 0.48-0.55 | 0.125-0.126 |
+| 64 | independent normal draws, for comparison | 0-1 | 0.49-0.52 | 0.125-0.126 |
+| 32 | raw / default | 2677-2693 (6.1%) / 149-169 (0.36%) | 0.96-0.98 / 0.68-0.70 | 0.207-0.209 / 0.178-0.180 (0.180) |
+| 128 | raw / default | 566-575 (1.3%) / 0 | 0.86-0.89 / 0.35-0.37 | 0.099-0.100 / 0.089 (0.089) |
+
+The default pairing is statistically indistinguishable from independent draws in these statistics (at 32 members
+independent draws also give 0.35% of the pairs above 0.5), and the flip scores `u` are equally uncorrelated with
+the size scores of every allele (rms 1/sqrt(n - 1) within 0.4%; raw: 3.1% of the cross pairs above 0.5).
+Price: with the default pairing member `i` does not keep its scores when `n_members` changes (the raw Sobol rows
+are extensible); ensembles are therefore not nested. Common random numbers are untouched: within a member an
+allele has one `z` and one `u` for all its effects, zygosities and genotypes.
 
 ### 6.6 The initial catalog
 
@@ -1359,20 +1450,45 @@ genotype of the same member.
 | Name | Formula | Null | Use |
 |---|---|---|---|
 | `eps_M` (primary) | `M_ab - M_a - M_b + M_wt`, on `M11`; separately on `M7`, `M_imm` | independent multiplicative effects on tolerated demand | headline |
-| `eps_F` | `ln F_ab - ln F_a - ln F_b + ln F_wt` at `STD` (functional mass at the horizon, floored at 1e-3) | independent hazards (multiplicative survival) | secondary; environment-conditional |
+| `eps_F` | `ln F_ab - ln F_a - ln F_b + ln F_wt` at `STD`, each `F` = `max(F_end, 1e-3)`: the functional mass of that genotype at the horizon in absolute units (fraction of the reference adult cell number; `evals.F_end`), floored BEFORE the logarithm. `F_wt` is the wild type's own `F_end` (1.31 at `STD`, K = 1), so `ln F_wt` = 0.27, not 0. The floor is not applied to the ratio `F/F_wt` (8.4.1) | independent hazards (multiplicative survival) | secondary; environment-conditional |
 | `eps_min` | `M_ab - min(M_a, M_b)` | same linear pathway | classification |
 | `eps_scaled` | `eps_M / abs(M_x - (M_a + M_b - M_wt))`, `M_x = min(M_a, M_b)` if `eps_M > 0` else -1 (lower bracket) | normalised to [-1, 1] | comparison across pairs |
 | trigenic `tau_abc` | `M_abc - M_ab - M_ac - M_bc + M_a + M_b + M_c - M_wt` | no third-order term | triples |
 | order n | `eps_S = SUM over subsets T of S of (-1)^(size S - size T) M_T` | - | higher order |
 | G x E | `eps_M` with the environment as locus b (`M11_ob - M11` shift compared between genotype and wild type) | - | conditionality |
 
-Classes per member, with noise floor `tau`: `synergistic` (`eps_M < -tau` **and** `M_ab < min(M_a, M_b) - tau`:
-the pair is worse than its worse single); `diminishing` (`eps_M < -tau` but `M_ab >= min(M_a, M_b) - tau`: negative
-epistasis without added harm - two protective or set-point alleles hitting the same ceiling, or one allele masking
-the other); `buffering` (`eps_M > tau` and `M_ab <= max(M_a, M_b)`); `suppressive` (`M_ab > min(M_a, M_b) + tau`,
-i.e. better than the worse single); `sign` (an allele whose single effect and effect in the partner background have
-opposite signs, both beyond `tau`); `additive` otherwise. Table 2 of 7.9 ("mechanistic synergies") lists class
-`synergistic` only. `CALIBRATED: screen run` - with the earlier rule (`eps_M < -tau` alone) 30 of the 38 nominal
+Classes per member, with noise floor `tau`. Definitions: `M_min = min(M_a, M_b)` (the worse single); **sign
+epistasis** = an allele whose effect alone (`M_a - M_wt`) and whose effect in the partner background
+(`M_ab - M_b`) have opposite signs, both beyond `tau`, for either allele of the pair. Sign epistasis implies
+`abs(eps_M) > 2 tau`, and with `eps_M < 0` the flipping allele is always protective alone and harmful in the
+background (with `eps_M > 0` harmful alone, protective in the background). **The decision table is exclusive and
+exhaustive** for a pair whose four margins are uncensored (8.4.1 records what it replaces):
+
+| `eps_M` | sign epistasis | `M_ab` against the worse single | Class | Reading | Ranked table (7.9) |
+|---|---|---|---|---|---|
+| `< -tau` | yes | any | `sign_harmful` | a protective allele turns harmful in the partner background | 2 |
+| `< -tau` | no | `M_ab < M_min - tau` | `synergistic` | the pair is worse than its worse single | 2 |
+| `< -tau` | no | `M_ab >= M_min - tau` | `diminishing` | negative epistasis without added harm: two protective or set-point alleles under one ceiling, or one allele masking the other | none |
+| `-tau <= eps_M <= tau` | (cannot occur) | any | `additive` | | none |
+| `> tau` | yes | any | `sign_protective` | a harmful allele turns protective in the partner background | 3 |
+| `> tau` | no | `M_ab > M_min + tau` | `suppressive` | the pair is better than its worse single | 3 |
+| `> tau` | no | `M_ab <= M_min + tau` | `buffering` | positive epistasis without rescue (same pathway: the pair equals its worse single) | 3 |
+
+Sign epistasis takes precedence in both directions because it is the qualitatively strongest statement the
+screen can make about a pair and the one most relevant to the goal: an allele scored protective alone is not
+protective in that background. Such a pair is never reported as `synergistic` or `diminishing`; the column
+`sign_epistasis` repeats the flag, `eps_min` (`M_ab - M_min`) keeps the information whether the pair is also
+below its worse single, and `summary.P_sign_harmful` gives the share of members in which the pair is
+`sign_harmful` even where another class is the modal one. Sets of order 3 and more use the same table without
+the two sign rows (`M_min` = the lowest margin among the proper subsets, `tau` scaled by `2^(n-2)`). Further
+values of the `class` column are not interaction classes: `dose_response` (below), `censored` (a censored term
+leaves the class undecided; it is kept where the inequality settles it: a pair censored at the lower bracket
+with exact singles stays `synergistic` or `sign_harmful`, one censored at the upper bracket stays `suppressive`
+or `sign_protective`; what the inequality settles is the table the pair belongs to - a censored `synergistic`
+pair whose partner single lies within `tau` of the bracket could be `sign_harmful` in truth, and likewise at the
+upper bracket), `incomplete` (a subset was not evaluated), `invalid`.
+Table 2 of 7.9 ("mechanistic synergies") lists the classes `synergistic` and `sign_harmful`, never
+`diminishing`. `CALIBRATED: screen run` - with the earlier rule (`eps_M < -tau` alone) 30 of the 38 nominal
 core pairs below -0.25 were pairs of protective or set-point alleles (BIM-null x PUMA-null, TXNIP-null x BAX-null,
 GCK het x BIM-null ...) whose pair margin simply equals the better single; only 8 were worse than the worse single
 (`RUN-V`, pre-validation law; final counts in Appendix B.5). Separately, **synthetic failure at environment S**: both singles have no `dx11` at `STD`, the
@@ -1429,7 +1545,29 @@ Artefact guards (a combination must not "fail" for numerical or range reasons):
   probably over-coupled (human genetics finds T2D risk close to additive on the liability scale `RECALLED`).
 
 ### 7.8 Confirmation of hits
-Top hits (default 50 per table): K = 7, half step, clamps, and a Tier F audit: the final slow state (`gamma`, `m_ox`,
+Top hits (default 50 per table): K = 7, half step, clamps, and a Tier F audit.
+
+**Numerical confirmation is part of every screen run** (`screen/runner.py`, internal stage `C`; 8.4.1). After
+the tables are written, the first `top_hits` rows of each of the three candidate tables (7.9) are evaluated
+again in the nominal individual, each with all its subsets (wild type, singles, ...), at the confirmation
+numerics: step `confirm_dt_factor` x the run's step (0.5 x 5 d = **2.5 d**), `K_confirm` = 7 classes,
+`confirm_extra_rounds` = 2 more bisection rounds (6; margin resolution 0.008). The `confirmation` table (7.9)
+holds, per hit, the screen's and the confirmation's `M_set`, `eps_M`, class, synthetic flag and the event times
+`t_dx7`, `t_dx11` at `STD`, with `confirmed` = the hit is still what its table says (a synthetic failure; a
+class of table 2; a class of table 3) and `same_class`. "The call must not change" (7.7) is `confirmed`; a hit
+with `confirmed = False` must not be reported as a hit. Reading of an unconfirmed hit: if the screen's own
+nominal columns (`class`, `synthetic`) do say what the table says, the hit is a numerical artefact of the
+screen's step or class count; if they do not either, the call holds across the ensemble but not in the nominal
+individual (the confirmation is run in the nominal individual only; a confirmation evaluation was measured at
+3.0 times a K = 1 screen evaluation in a batch of four genotypes, 120 s against 40 s for the four). Event times
+of a reported hit are quoted from the confirmation run (accuracy 0.08 y against the explicit run with the same
+class count, 4.7), never from the 5-day screen run (0.15 y); they also differ from the screen's by years where
+the class count matters (4.8), which is the reason `K` and `K_confirm` stand next to them. `top_hits = 0`
+switches the stage off (the run then has no confirmed hits).
+Not yet applied by the screen core: the clamps of 7.7 (available as `simulate(clamps=...)`) and the Tier F audit
+(needs `fast/audit.py`, unit U9).
+
+Tier F audit of a hit: the final slow state (`gamma`, `m_ox`,
 `s_ER`, store via `r30` scale) is handed to Tier F (glucose staircase 3..13 mM, 80 min per step, last 30 min
 averaged; Tier F has no steady state above 13 mM, 4.2); the report shows
 Tier R vs Tier F for PF, mean Ca and ER Ca and marks the hit `surrogate_discordant` if a sign check fails.
@@ -1437,23 +1575,62 @@ Tier R vs Tier F for PF, mean Ca and ER Ca and marks the hit `surrogate_discorda
 ### 7.9 Output schema (`runs/<run_id>/`)
 ```
 manifest.json        config verbatim, config hash, MODEL_VERSION, git commit + dirty flag, package versions,
-                     SHA-256 of registry, profiles, catalog, targets; seeds; acceptance scoreboard; timings
+                     SHA-256 of registry, profiles, catalog, targets; seeds; acceptance scoreboard
+                     (`scoreboard` = Scoreboard.to_dict()); `acceptance` = verdict of the screen gate of section 9
+                     and the override the run was started under {applied, gate, required, override,
+                     hard_failures, n_hard_unverified, n_hard_missing}; `confirmation` {hits, confirmed, dt_factor,
+                     K, extra_rounds, top_hits, hash}; timings
 members.parquet      member_id, accepted, {param: value...}, M7_wt, M11_wt
 draws.parquet        member_id, allele_id, z, flipped
-genotypes.parquet    genotype_id, order, loci (list), modules (list), param_key, min_evidence, min_mapping, flags
+genotypes.parquet    genotype_id, order, loci (list), modules (list), param_key, min_evidence, min_mapping, flags,
+                     labels, label_detail (list)
+                     flags: comma-separated subset of clipped, extrapolated, dx11_rule=renal, dose_response,
+                       developmental, control, quarantined, direction_only, calibrated_severity
+                     labels: the quarantine and caveat labels of 9.6 that any locus of the set carries, or the
+                       set as a combination (comma-separated subset of quarantined, direction_only,
+                       calibrated_severity; the same three entries of `flags`)
+                     label_detail: "<label>:<locus id>" per labelled locus, "quarantined:<quarantine id>" for a
+                       combination-level quarantine (INS_misfold x DDIT3_null in the mouse profile)
 evals.parquet        genotype_id, member_id, stage, profile, K, dt, M7, c7, M11, c11, M_imm, c_imm,
-                     t_dx7, t_dx11, lnF, L_death_30/45/60, L_dediff_30/45/60, L_func_30/45/60, D_cum,
+                     t_dx7, t_dx11, lnF, F_end, L_death_30/45/60, L_dediff_30/45/60, L_func_30/45/60, D_cum,
                      G_fast_1y, G_fast_end, I_fast_1y, A1c_end, hypo, class, clipped, extrapolated, nonmonotone,
                      n_fallback, invalid, wall_ms
-epistasis.parquet    set_id, order, phenotype, member_id, eps_M, eps_F, eps_min, eps_scaled, tau, class, censored
+                     lnF = ln(F/F_wt) at the STD horizon; F_end = F itself (fraction of the reference adult cell
+                       number), the quantity eps_F floors at 1e-3 (7.6)
+epistasis.parquet    set_id, order, phenotype, member_id, eps_M, eps_F, eps_min, eps_scaled, tau, class, censored,
+                     sign_epistasis (and the supporting columns eps_add, M_set, M_additive, M_worst, synthetic,
+                     definition_driven, complete)
+                     class: additive | synergistic | diminishing | sign_harmful | buffering | suppressive |
+                       sign_protective (decision table of 7.6) | dose_response | censored | incomplete | invalid
 summary.parquet      set_id, phenotype, median, q05, q95, P_fail, P_syn, P_res, class_mode, n_censored, robust,
-                     confidence (= min mapping_confidence), min_evidence, top3_prcc, single_assumption
+                     confidence (= min mapping_confidence), min_evidence, labels (= genotypes.labels),
+                     top3_prcc, single_assumption (and the supporting columns order, basis, n_members, class_freq,
+                     P_fail_single, P_synthetic, P_sign_harmful, nominal_eps, nominal_class, definition_driven,
+                     kinds)
 modules.parquet      module_a, module_b, mean_eps_M, frac_negative, n
 controls.parquet     sham / decoy / permutation results
+failing_sets.parquet set_id, order, loci (list), M11, t_dx11, n_subsets, n_evaluated, complete, labels
+confirmation.parquet table, rank, set_id, order, phenotype, labels, dt, K, dt_confirm, K_confirm, rounds_confirm,
+                     M_set, M_set_confirm, eps_M, eps_M_confirm, class, class_confirm, synthetic,
+                     synthetic_confirm, t_dx7, t_dx7_confirm, t_dx11, t_dx11_confirm, same_class, confirmed  (7.8)
 tables/*.csv, figures/*.png, report.html
 ```
+**Event times in a run directory.** `evals.t_dx7`, `evals.t_dx11` and `failing_sets.t_dx11` are those of the
+screen run (5-day steps: known to 0.15 y, 4.7); the event times to quote for a hit are `t_dx7_confirm` and
+`t_dx11_confirm` of `confirmation` (2.5-day steps: 0.08 y). A minimal failing set is confirmed like any other hit
+when it is among the first `top_hits` rows of table 1; `failing_sets` itself is the screen's list.
+
+**Labels travel with every row.** `summary`, the candidate tables made from it, `failing_sets` and
+`confirmation` carry the `labels` of their genotype, so that no ranked table can present a quarantined,
+direction-only or calibrated-severity allele without saying so; a writer of a ranked table must print the column.
+(Before 8.4.1 the labels existed only on the catalog `Locus`: the rows of `KCNJ11_lof` and `ABCC8_lof`, quarantined
+and direction-only by G08, had empty `flags`.)
+
 Three ranked tables per profile: (1) synthetic failures (`P_fail(single) < 0.1` for every locus, `P_fail(set) >= 0.5`);
-(2) mechanistic synergies (robust `eps_M < 0`); (3) rescues and suppressors (robust `eps_M > 0` or sign epistasis).
+(2) mechanistic synergies (robust `eps_M < 0`, classes `synergistic` and `sign_harmful`); (3) rescues and
+suppressors (robust `eps_M > 0`, classes `buffering`, `suppressive`, `sign_protective`). A sign class that is
+the modal class in at least 80% of the members qualifies for its table by itself. Each table is confirmed
+numerically (7.8) and shows `confirmed` and the confirmation's event times.
 Headline tables contain only sets whose loci all have `mapping_confidence >= medium`, are not quarantined, and carry
 no `clipped` / `extrapolated` / `surrogate_discordant` flag; everything else goes to an "exploratory" appendix. Each
 table starts with the acceptance scoreboard of the model version and lists, per row, profile, dominant loss
@@ -1553,8 +1730,8 @@ Other: `org.G_ren`, `init.B0`, `env.S_mult`, `env.E_add`, `env.FFA_add`.
 
 Numerical parameters (`num.`): `dt` 5 / 0.5 d; `K` 3; `horizon_y` 40 / 1; `bisect_rounds` 4; `ladder_lo` -1,
 `ladder_hi` 4.5, `ladder_step` 0.5; `newton_iter` 4; `newton_tol` 1e-5; `bisect_iter` 45; `G_lo` 0.3, `G_hi` 80 mM;
-`gamma_eps` 0.004; `C_floor` 1e-3; `chunk_rows` 2000; `record_every_d` 365; `decoy_1` ... `decoy_5` = 1 (read by no
-equation). All `ASSUMED`; step size and solver tolerances are justified by `RUN-S` and `RUN-V` (4.7, B.2, B.3).
+`gamma_eps` 0.004; `C_floor` 1e-3; `chunk_rows` 2000; `record_every_d` 365; `glut_newton` 2, `glut_newton_extra` 4,
+`glut_tol` 1e-8, `glut_bisect` 60 (the solve of (R1), 4.1); `decoy_1` ... `decoy_5` = 1 (read by no equation). All `ASSUMED`; step size and solver tolerances are justified by `RUN-S` and `RUN-V` (4.7, B.2, B.3).
 
 ### 8.3 Cross-unit contracts (`types.py`; all arrays float64)
 ```python
@@ -1627,7 +1804,8 @@ toy_evaluate(log_mult: np.ndarray, names: Sequence[str]) -> EvalResult   # M = M
 load_catalog(paths: Sequence[Path] | None = None, registry: ParamRegistry | None = None) -> Catalog
 Catalog.panel(name: str = "core") -> list[Locus] ;  Catalog.lint() -> list[str]
 parse_genotype(text: str) -> Genotype ;  Genotype.id -> str
-sample_effect_draws(catalog, n_members: int, seed: int, profile: str) -> EffectDraws
+sample_effect_draws(catalog, n_members: int, seed: int, profile: str, *, decorrelate: bool = True) -> EffectDraws
+    # decorrelate: each allele's Sobol column is re-paired with the members by its own permutation (6.5)
 compose(base: ParamSet, genotypes: Sequence[Genotype], catalog: Catalog, *, draws: EffectDraws | None = None,
         member_index: np.ndarray | None = None) -> tuple[ParamSet, ComposeReport]
     # base has one row per output row (member backgrounds already tiled); never touches Reference
@@ -1635,19 +1813,25 @@ compose(base: ParamSet, genotypes: Sequence[Genotype], catalog: Catalog, *, draw
 # screen
 build_ensemble(profile: str, n: int = 64, seed: int = 0, K: int = 3) -> Ensemble       # .params, .ref, .accepted, .M_wt
 enumerate_sets(loci: Sequence[Locus], order: int) -> Iterator[tuple[Locus, ...]]
-run_screen(cfg: ScreenConfig, *, resume: bool = True, workers: int | None = None) -> Path
+run_screen(cfg: ScreenConfig, *, resume: bool = True, workers: int | None = None,
+           scoreboard: Scoreboard | None = None) -> Path
+    # refuses a screen of the model unless the acceptance gate of section 9 is "pass" or the config carries the
+    # explicit override [screen] require_acceptance = "unverified" | "any" (recorded in the manifest); 8.4.1
 run_chunk(cfg: ScreenConfig, stage: str, index: int) -> Path
 compute_epistasis(run_dir: Path) -> pandas.DataFrame ;  rank_tables(run_dir: Path) -> dict[str, pandas.DataFrame]
 
 # validation, calibration, report
 run_validation(profile: str, *, tiers=("hard", "soft", "info"), split=("calibration", "holdout")) -> Scoreboard
+Scoreboard.gate -> "pass" | "fail" | "unverified" ;  Scoreboard.passed -> bool      # gate == "pass" (section 9)
+Scoreboard.hard_failures() ;  Scoreboard.hard_unverified() ;  Scoreboard.hard_missing()
 quarantine(sb: Scoreboard) -> set[str]                    # modules whose hard-q test fails
 calibrate(profile: str, stages: Sequence[int] = (1, 2, 3, 4)) -> Path      # reads calibration-split rows only
 make_report(run_dir: Path) -> Path
 ```
 CLI: `betacell params show|provenance`, `catalog lint|show GENE`, `fast dose-response [--tier R|F]`,
 `simulate --genotype "..." --scenario STD [--plot]`, `margin --genotype "..."`, `validate [--profile] [--tier hard]`
-(exit code 1 on a hard failure), `calibrate`, `ensemble build`, `screen run|resume|run-chunk|status`, `epistasis RUN`,
+(exit code 0: gate `pass`; 1: a hard failure; 2: no hard failure, but hard or hard-q rows were not judged),
+`calibrate`, `ensemble build`, `screen run|resume|run-chunk|status`, `epistasis RUN`,
 `audit RUN`, `report RUN`.
 
 ### 8.4.1 Integration notes (additions made when the layers were wired together; none changes an equation)
@@ -1683,10 +1867,105 @@ CLI: `betacell params show|provenance`, `catalog lint|show GENE`, `fast dose-res
   with `tau = 0.15` the same data give 2146 / 68 / 34 / 21. `screen/epistasis.py` uses `cfg.tau`.
 - **4.1 / 6.6**: the `g_Kbg` x3.6 cap of the active fraction is 0.877 asymptotically (the "0.88" of 4.1) and 0.874
   at 20 mM (the "0.87" of 6.6).
-- **(R1)** is two fixed-point passes, not a converged solve: for `fast.V_glut` far below its default
-  (`SLC2A2_lof` hom, x0.05) they overestimate intracellular glucose and understate the lesion. Kept because every
-  regression value was produced with it; a converged transporter balance is a candidate change for a later
-  `EQUATIONS_VERSION`.
+- **7.6 / B.5** (continued): the class counts of B.5 are reproduced by the decision table of 7.6 except for one
+  pair of the two-pass prototype data, see the last note of this list.
+
+**Changes after the independent verification of units U0-U8** (`EQUATIONS_VERSION` `spec-1.0+B1+R1`; items 1-8
+of that verification; each has tests named in brackets):
+1. **`eps_F` floor (7.6, 7.9)**. The code floored `ln(F/F_wt)` at `ln 1e-3`; 7.6 floors `F` itself. The two
+   differ by `ln F_wt` per floored term (0.27 at `STD`, `F_wt` = 1.31). `evaluate` and the toy kernel now return
+   `F_end` (absolute functional mass at the `STD` horizon) next to `lnF`; `epistasis_table` computes `eps_F` from
+   `ln max(F_end, f_floor)` and raises if `F_end` is missing. The toy kernel's own floor of `lnF` moved to
+   `ln 1e-9` so that the 1e-3 floor binds on strongly failing toy sets. (`test_eps_f_floors_the_functional_mass_
+   itself_not_its_ratio_to_the_wild_type`, `test_eps_f_floor_binds_on_the_toy_kernel_and_matches_spec_7_6`.)
+2. **Epistasis classes (7.6)**. The prose rules overlapped (`suppressive` had no `eps_M` condition and overlapped
+   `additive`, `diminishing` and `buffering`; `buffering` used `max(M_a, M_b)`; `sign` overlapped every class), and
+   the code resolved the overlaps by giving `sign` and `suppressive` only for `eps_M > tau`. A pair with sign
+   epistasis and negative `eps_M` - a protective allele that turns harmful in the partner background - was
+   therefore filed as `synergistic` or, worse, as `diminishing`, which no ranked table lists. 7.6 now holds the
+   exclusive and exhaustive decision table; the class `sign` is split into `sign_harmful` (table 2) and
+   `sign_protective` (table 3) and takes precedence in both directions; `buffering` is `M_ab <= M_min + tau`.
+   Effect on B.5 (K = 1, threshold 0.25, recomputed from the stored prototype table): additive / diminishing /
+   synergistic / positive 2204 / 35 / 22 / 8 becomes 2204 / 34 / 22 / 8 plus 1 `sign_harmful` (`GCK_lof` het
+   3.30 x `SLC2A2_lof` hom 2.86 -> 3.02: the SLC2A2 allele, +0.63 alone, costs 0.28 in the GCK background); of
+   the 6 censored pairs 2 are `sign_harmful` (the partner of `HNF1A_lof` is protective on M11 alone) and 4
+   `synergistic`. K = 3: unchanged (2204 / 36 / 23 / 6). With `tau = 0.15`: 2146 / 67 / 34 / 21 plus 1
+   `sign_harmful`, and the 2 `sign` pairs are `sign_protective`. (`test_decision_table_of_spec_7_6_row_by_row`,
+   `test_decision_table_is_exclusive_and_exhaustive_and_sign_is_never_hidden`,
+   `test_appendix_b5_class_counts_of_the_nominal_screen`.)
+3. **Effect-size sampling (6.5)**: `sample_effect_draws(..., decorrelate=True)` permutes each allele's Sobol column
+   over the members; documented in 6.5 with the measured correlations (raw Sobol rows at 64 members: 2.9% of the
+   allele pairs above 0.5, largest 0.88-0.94; default pairing: 0-2 pairs, largest 0.48-0.55, as for independent
+   draws). (`test_default_pairing_gives_the_pair_statistics_of_independent_draws`.)
+4. **Tier F table, 3 mM row (4.2)**: the printed `ISR_F` 50.3 and microdomain Ca 0.240 were the 30-60 min window
+   of the equilibration run. With the stated protocol the row is 54.9 / 0.239 and stimulated / basal secretion is
+   2.41, not 2.6; footnote and point 5 of 4.2 corrected. The regression test of the 3 mM row uses the stated
+   protocol and the row is part of the regression table the slow test covers.
+   (`test_n10_regression_row_3mM_with_the_stated_protocol`, `test_n10_regression_table_3_to_25mM`.)
+5. **(R1) is solved to convergence (4.1)**: Newton steps on the inside occupancy with a bisection fall-back,
+   elementwise and bitwise batch-independent (as in the organism solve of 4.7 step 1, the elements that need
+   more work are processed as a subset chosen per element from the element's own residual - the one place in
+   Tier R that departs from the letter of 3.3 "masks and np.where only"); Tier F's front end solves the same
+   balance. The two passes ended
+   above the root for every genotype; for `fast.V_glut` far below its default they were far off. Before -> after
+   (implementation, human, S = 1; the validation prototype with the same change gives the same numbers):
+
+   | Genotype | fasting glucose 1 y (mM) | M7 K1 / K3 | M11 K1 / K3 | at `STD` |
+   |---|---|---|---|---|
+   | `SLC2A2_lof` het (`V_glut` x0.5), also `SLC2A1_lof` het | 5.116 -> 5.117 | 2.27 / 2.23 -> same | 2.30 / 2.23 -> same | no event -> same |
+   | `SLC2A2_lof` hom (`V_glut` x0.05) | 6.442 -> **7.668** | 1.58 / 1.58 -> **-1.00 / -1.00 (censored)** | 2.86 / 2.80 -> **3.48 / 3.48** | 6.68 mM at 40 y, no event -> 8.00 mM, `dx7` from t = 0, no `dx11`, cell number unchanged |
+   | `HNF1A_lof` het (`V_glut` x0.7 among others) | 6.383 -> 6.383 | 1.55 -> same | 2.02 / 1.98 -> same | 6.664 -> 6.665 mM |
+
+   `SLC2A2_lof` hom is now a strong regulated set-point lesion of the GCK kind (insulin 4.0 uU/ml, no cell loss,
+   M11 above the wild type); 5.4 files it as `cell_loss` because the wild type expands under S = 2 and the mutant
+   does not (relative deficit above 0.2 at the horizon, no death) - a weakness of the 5.4 rule order for
+   set-point genotypes, not a model result. Regression values: the Tier R table of 4.1 (eleven last-digit
+   changes, listed there) and `kappa_I` (4.6) were regenerated with the validation prototype after replacing its
+   two passes by a bisection; every other reference constant of 4.6, the wild-type ladder, the whole
+   single-genotype panel of B.4 (K = 1, all columns) and the organism roots of the prototype are unchanged to
+   the printed digits or within the B.4 tolerances (largest change of a glucose root: 5e-5 relative human,
+   2.6e-4 mouse). Of the 68 singles of the B.5 screen, rerun in that prototype, 67 have identical margins and
+   only `SLC2A2_lof` hom changes; the consequences for its 67 pairs are in B.5. Registry: `num.glut_passes` and
+   `num.glut_a_max` are gone, `num.glut_newton`,
+   `num.glut_newton_extra`, `num.glut_tol`, `num.glut_bisect` are new. A.2 and the SLC2A2 rows of the B.5 data
+   (M11 2.86) are two-pass numbers. (`test_r1_is_the_converged_root_for_any_transport_capacity`,
+   `test_r1_converges_over_the_parameter_box_and_on_every_solver_path`,
+   `test_r1_rows_on_different_solver_paths_are_bitwise_independent_of_their_batch`, `test_transport_front_end`;
+   the `SLC2A2_lof` rows of the table above: `test_transport_lesion_with_the_converged_r1` and the two SLC2A2 rows
+   of `test_evaluate_reproduces_the_appendix_b_panel`.)
+6. **Quarantine and caveat labels in the run directory (7.9, 9.6)**: `ScreenLocus.labels` carries the catalog's
+   caveat kinds; `ScreenBackend.set_labels(cfg, loci)` adds combination-level quarantines; `genotypes` gets
+   `labels`, `label_detail` and the three label entries inside `flags`; `summary`, `failing_sets` and
+   `confirmation` copy `labels`. (`test_labels_of_spec_9_6_reach_every_table_of_a_run_on_the_real_catalog`,
+   `test_combination_quarantine_and_profile_specific_labels`.)
+7. **Event-time accuracy and confirmation of hits (4.7, 7.8)**: genotypes failing at a fixed environment are
+   within 0.15 y of the fully explicit 0.5-day run at 5-day steps and within 0.08 y at 2.5-day steps (table in
+   4.7; largest measured errors 0.140 y and 0.071 y over K = 1, 3 and 7, each against the explicit run with the
+   same class count), outside the N03 limits, which are stated for the wild-type ladder. The numerical
+   confirmation of 7.7 / 7.8 (2.5-day steps, K = 7, 6 bisection rounds) was configured but applied nowhere; it is
+   now the internal stage `C` of every screen run and its results are the `confirmation` table (7.9). It runs in
+   the nominal individual; 7.8 says how to read an unconfirmed hit, and 7.9 that `evals` and `failing_sets` keep
+   the event times of the screen run. On the first pair of B.5
+   (`KCNJ11_gof_mild` x `NFE2L2_red`) the screen gives M11 1.02, `eps_M` -0.69, `dx7` at 21.05 y (K = 1, 5 d) and
+   the confirmation M11 0.98, `eps_M` -0.63, `dx7` at 13.85 y, `dx11` at 37.9 y (K = 7, 2.5 d): confirmed, class
+   unchanged. (`test_reported_hits_are_reevaluated_at_the_confirmation_numerics`,
+   `test_a_hit_that_is_a_step_size_artefact_is_not_confirmed`,
+   `test_n03_event_times_of_failing_genotypes_against_the_explicit_half_day_run`,
+   `test_a_reported_hit_is_confirmed_at_half_step_and_seven_classes`.)
+8. **The screen gate (section 9)**: `Scoreboard.passed` was True whenever no hard row had failed, also when no
+   hard row had been judged. Now `Scoreboard.gate` is `pass` (every hard and hard-q row of the profile judged in
+   the run, no hard row failed), `fail` (a hard row failed or raised) or `unverified` (none failed, some not
+   judged: no protocol, slow protocol skipped, no value, or left out by the run's filters - `hard_unverified()`,
+   `hard_missing()`); `passed` is `gate == "pass"`; `validate` exits 0 / 1 / 2. `run_screen` (and `run_chunk`
+   when it creates the run directory) refuses a screen of the model unless the gate is `pass` or the config says
+   `[screen] require_acceptance = "unverified"` (accepts unjudged hard rows; a hard failure still blocks) or
+   `"any"`; the verdict, the override and the scoreboard are written to `manifest.json` (`acceptance`,
+   `scoreboard`). Toy-kernel runs are not gated and say so. A scoreboard handed to `run_screen` must be of the
+   run's profile, model version and calibration setting. Until unit U9 provides the protocols every hard row is
+   "not implemented", so every screen of the real model needs the override and its manifest shows `gate:
+   unverified`. (`test_gate_distinguishes_pass_fail_and_unverified`,
+   `test_a_model_screen_is_refused_while_hard_rows_are_unjudged_unless_overridden`,
+   `test_toy_runs_are_not_gated_and_say_so`.)
 
 ### 8.5 Reproducibility
 One TOML config per run, parsed into frozen dataclasses; its SHA-256 prefixes the run id. `manifest.json` (7.9).
@@ -1699,7 +1978,10 @@ for regression are written by `betacell validate --write-golden` and reviewed li
 
 Targets are data: `data/validation/targets.yaml`, one row per test: `id, layer, profile, tier, split, protocol,
 metric, lo, hi, provenance{tag, ref}`. Tiers: **hard** = must pass; failure blocks screens for that profile (CI
-fails). **hard-q** = must pass for its module; failure quarantines the module (9.6) instead of blocking.
+fails). The gate is explicit (8.4.1 item 8): a screen of the model needs `Scoreboard.gate == "pass"` - every
+hard and hard-q row of the profile judged in the run and no hard row failing. A row that was not judged is not a
+pass: the gate is then `unverified` and a screen runs only under the override `require_acceptance`, which the
+run manifest records. **hard-q** = must pass for its module; failure quarantines the module (9.6) instead of blocking.
 **soft** = quantitative window; report. **info** = report only. Split: `cal` (calibration may use it) or `hold`
 (hold-out; the calibrator refuses to read it; a hold-out later used for tuning is moved to `cal` and loses its
 status). Every range is an `ASSUMED` tolerance around a fact that is at best `SNIPPET`. "Status" in the tables of
@@ -1712,7 +1994,7 @@ Appendix B.3 (`RUN-V`); where the two differ, B.3 is the current status.**
 |---|---|
 | N01 | Registry loads for both profiles; every parameter has unit, bounds, provenance; defaults inside bounds; AST check: no equation module reads an unregistered name |
 | N02 | `calibrate_reference` makes the wild type a fixed point: every state within 1e-4 of reference after 40 y (human, 5-day steps) and 1 y (mouse, 0.5-day steps). Status: pass `RUN-S` |
-| N03 | Step-size convergence: `M7`, `M11` at 2.5, 5-day steps differ by < 0.05; on the demand ladder `t_dx7` within 0.06 y and `t_dx11` within 0.10 y of the fully explicit 0.5-day run (explicit `gamma`, explicit store). Status `RUN-V`: 0.048 y and 0.084 y at 5-day steps; with the explicit store update at 5-day steps `t_dx11` is off by 2.14 y (this must fail the test) |
+| N03 | Step-size convergence: `M7`, `M11` at 2.5, 5-day steps differ by < 0.05; on the demand ladder `t_dx7` within 0.06 y and `t_dx11` within 0.10 y of the fully explicit 0.5-day run (explicit `gamma`, explicit store). Status `RUN-V`: 0.048 y and 0.084 y at 5-day steps; with the explicit store update at 5-day steps `t_dx11` is off by 2.14 y (this must fail the test). The two event-time limits are for the wild type on the demand ladder; genotypes that fail at a fixed environment (`WFS1_lof` hom, `EIF2AK3_lof` hom, `INS_misfold` het at `REF`) must be within 0.15 y at 5-day steps and 0.08 y at 2.5-day steps (largest measured over K = 1, 3, 7: 0.140 y and 0.071 y, table in 4.7) |
 | N04 | Explicit-gamma instability is detected: with `implicit_gamma = False` and 5-day steps the fixed-point test fails (guards against silently removing step 3) |
 | N05 | Hours-mode steady state (slow states frozen) equals days-mode closed forms to 1e-6 |
 | N06 | Organism solver: Newton and bisection agree to 1e-8; residual monotone in G; fallbacks < 0.1% of solves on the standard panel; zero secretion gives the renal-limited glucose |
@@ -1839,6 +2121,12 @@ mouse profile** (G10 / E01: complete loss of CHOP prevents instead of delaying; 
 weeks `RUN-V`), **human severity of K(ATP) loss** (G08: direction only). Human results for INS misfolding timing and
 HNF1A are labelled "direction only" until G14 passes; WFS1 passes G13 only through a calibrated magnitude
 (leak x5) and is labelled "calibrated severity".
+In a run directory these are the labels `quarantined`, `direction_only`, `calibrated_severity` of the
+`genotypes`, `summary`, `failing_sets` and `confirmation` tables (7.9): a set carries the labels of all its loci
+and `quarantined` for a combination-level quarantine it contains. For the human profile the labelled alleles of
+the `core` and `anchors` panels are `KCNJ11_lof`, `ABCC8_lof` (quarantined, direction only), `EIF2AK3_lof`
+(quarantined, calibrated severity), `PPP1R15B_lof` (quarantined), `WFS1_lof` (calibrated severity), `HNF1A_lof`
+and `INS_misfold` (direction only).
 
 ### 9.7 Calibration procedure (`calibration/fit.py`; calibration-split rows only)
 1. Tier R constants per profile on F02-F04, F08, F09, F11, F12, F15, F16, F18, F27 (bounded least squares on range
@@ -2081,6 +2369,10 @@ Every change is marked `CALIBRATED: <reason>` where it occurs. Nothing here is l
 | 14 | test splits | F05, S02, F20, F21 hold-out | calibration | they were used to set constants; they are no longer evidence |
 | 15 | clarifications | - | `J_th`, `K_TJ` are reference constants (4.1); hours-mode start state and per-point substitutions (4.3.6); renal cap of fasting glucose (4.4); range of the Ca-overload term (4.3.4); nominal stages use K = 1 (7.5, 4.8) | ambiguities met while implementing |
 
+Later corrections that are not part of the validation run - the converged (R1), the 3 mM row of the Tier F
+table, the `eps_F` floor, the class decision table, labels, the confirmation stage and the screen gate - are
+listed in 8.4.1 with their before / after numbers.
+
 Effect of changes 1-4 on the earlier reference numbers (human, K = 1; `RUN-S` -> `RUN-V`): wild-type M7 / M11
 2.20 / 2.27 -> 2.23 / 2.23; GCK het 6.83 -> 6.82 mM, M11 3.45 -> 3.30; KCNJ11 strong 10.6 -> 10.75 mM; K(ATP) loss
 hom 4.73 -> 4.69 mM; `INS_misfold` `dx7` 0.19 -> 0.32 y; BIM-null M11 3.02 -> 3.11; TXNIP-null 3.23 -> 3.17;
@@ -2091,7 +2383,7 @@ the pre-validation law and that rule) -> 2.02 (the largest shift; cause not anal
 
 | Item | Measured |
 |---|---|
-| Tier R evaluation | 0.15-0.17 us per (row, operating point), batch 8000 |
+| Tier R evaluation | 0.15-0.17 us per (row, operating point), batch 8000 (two-pass (R1); the implementation with the converged (R1): 0.18-0.20 us at batch 4000, +10-20%) |
 | Kernel step, K = 1 / K = 3, per trajectory-step | batch 4000: 5.8 / 11.4 us; 1000: 7.3 / 14.6 us; 100: 33 / 40 us; 10: 270 / 280 us; 1: 2.0 / 2.5 ms |
 | One slow simulation (40 y, 2920 steps of 5 d) | 17 ms (K = 1) / 33 ms (K = 3) per row in a batch of 4000; 6-7 s for a single row alone; mouse 1 y (730 steps of 0.5 d), single row: 1.7 s |
 | One genotype evaluation (20 trajectories: ladder 12 + bisection 8) | 0.131 s wall on 4 processes at K = 1, 0.285 s at K = 3 (0.52 s / 1.13 s worker time); a batch of 33 genotypes alone: 1.5 s (K = 1) / 2.0 s (K = 3) per genotype |
@@ -2107,7 +2399,8 @@ the pre-validation law and that rule) -> 2.02 (the largest shift; cause not anal
 Recommendations:
 - **days mode**: fixed 5-day grid (human), 0.5-day (mouse), linearly implicit `gamma` and store updates, exact
   exponential relaxation elsewhere. Use 2.5-day steps for confirmation of hits (event times then within 0.021 /
-  0.042 y of the reference). Never 10-day steps. Never an explicit `gamma` or store update at steps above 1 day.
+  0.042 y of the reference on the wild-type ladder and within 0.08 y for genotypes failing at a fixed
+  environment, 4.7; the screen runner does this in its stage `C`, 7.8). Never 10-day steps. Never an explicit `gamma` or store update at steps above 1 day.
 - **organism solve**: Newton as specified is sufficient; all bisection fall-backs occurred in the first two steps of
   a trajectory (cold start; 96 fall-back rows in 400 steps of a 240-row batch, none after step 2; 0.003% of
   row-solves over whole runs). Start step 0 from `(G_fast_ref, G_fed_ref)`.
@@ -2124,13 +2417,13 @@ p = pass, f = fail, n/r = not run. Human profile unless stated; K = 1 unless sta
 | Test | Result | Measured |
 |---|---|---|
 | N02 | p | max deviation of any state from 1 after 40 y: 5.7e-13 (K = 1 and K = 3); mouse 1 y: 6.5e-12 |
-| N03 | p | 5-day vs explicit 0.5-day: `t_dx7` 0.048 y, `t_dx11` 0.084 y; 40-year states equal to 4 figures; wild-type margins 2.23 (2.5-day) vs 2.23-2.25 (5-day, 4-6 bisection rounds) |
+| N03 | p | 5-day vs explicit 0.5-day: `t_dx7` 0.048 y, `t_dx11` 0.084 y; 40-year states equal to 4 figures; wild-type margins 2.23 (2.5-day) vs 2.23-2.25 (5-day, 4-6 bisection rounds). Failing genotypes at `REF` (implementation, K = 1, 3, 7): up to 0.140 y at 5-day steps, 0.071 y at 2.5-day steps (4.7) |
 | N04 | p | explicit `gamma`, 5-day steps: reference oscillates 3.91-6.28 mM; 2-day steps 4.49-5.54 mM |
 | N05 | p | max difference 9e-14 at 5.5 / 11 / 25 mM |
 | N06 | partly | zero secretion gives 14.511 mM = analytic renal-limited value; fall-backs 0.003% of row-solves; Newton-bisection agreement to 1e-8 n/r |
 | N07 | p (batch of 7) | bitwise identical alone and inside a batch of 7; batch of 2000 n/r |
 | N09 | p | PF, GF monotone; `gbar_KATP -> 0`: PF 0.9947 at 1, 5 and 20 mM; `f_ATP` x100: PF 1e-4; `kfus` = chain steady state (0.016459, 0.440833); `eta` = two-pool steady state (0.849767, 0.856865) |
-| N10 | p | open-fraction table 113.7 / 127.1 / 144.0 / 169.3 / 261.4 pS; identities within 0.3% at 4.5-5.5 and 9-13 mM, up to 2.3% at 6-8 mM (window effect) |
+| N10 | p | open-fraction table 113.7 / 127.1 / 144.0 / 169.3 / 261.4 pS; identities within 0.3% at 4.5-5.5 and 9-13 mM, up to 2.3% at 6-8 mM (window effect); 3 mM row with the stated protocol: `ISR_F` 54.9 (4.2) |
 | N11 | p | bookkeeping 2e-15; finite at `perk = 0` (U 1.51, 5.25 mM) |
 | N01, N08, N12, N13, C01-C03 | n/r | software units not in the prototype |
 | F01 (F) | p | 3 mM: mean V -64.0 mV, range -65.2..-61.6, no spikes |
@@ -2198,7 +2491,10 @@ Tolerances for the real implementation against these numbers: glucose and insuli
 0.02 absolute; margins 0.05; event times 0.1 y (human) or 0.5 week (mouse); Tier R table of 4.1 and reference
 constants of 4.6 to the printed digits (last digit +-1); Tier F table of 4.2 as stated there. All values were
 produced with 5-day steps (human) or 0.5-day steps (mouse), the linearly implicit `gamma` and store updates, and
-4 bisection rounds for margins.
+4 bisection rounds for margins. The values below were produced with the two-pass (R1); the prototype with the
+converged (R1) (8.4.1 item 5) reproduces every number of the wild-type ladder and of the single-genotype panel
+(K = 1, all columns) to the printed digits, so they stand. `SLC2A2_lof` is not in the panel; its values are in
+8.4.1.
 
 **Wild type on the demand ladder** (human, 10-y ramp from age 20, 40-y horizon, 5-day steps):
 
@@ -2315,6 +2611,23 @@ encoded). 2275 pairs (same-gene pairs excluded). Environment `DEM`; `STD` is lad
 | 13 common-variant loci, 78 pairs: largest abs(`eps_M`) | 0.03 (no over-coupling) | - |
 
 `eps_M` at K = 3 against K = 1: correlation 0.982, largest difference 0.19, class agreement 99.6%.
+
+Two later changes touch this table (8.4.1). (a) Classes: with the decision table of 7.6 the row "classes" reads
+additive / `diminishing` / `synergistic` / `sign_harmful` / positive = 2204 / 34 / 22 / 1 / 8 at K = 1 (the one
+`sign_harmful` pair, `GCK_lof` het x `SLC2A2_lof` hom, was counted as `diminishing`) and 2204 / 36 / 23 / 0 / 6
+at K = 3; two of the six censored pairs are `sign_harmful`. (b) The screen was run with the two-pass (R1). The
+prototype with the converged (R1) was rerun for the wild type, the 68 singles and the 67 pairs of `SLC2A2_lof`
+hom (K = 1): the margins of 67 singles are identical to the stored ones, and only `SLC2A2_lof` changes (M7 1.58 ->
+-1.00 censored, M11 2.86 -> 3.48; `dx7` at `STD` from t = 0). With those rows replaced the table reads: singles
+with no `dx7` at `STD` 66 (GCK het and SLC2A2 hom have it); uncensored pairs within 0.1: 2097; `eps_M` < -0.25 /
+> +0.25: 63 / 6; range -3.09 .. +0.59; classes additive / `diminishing` / `synergistic` / `sign_harmful` /
+positive = 2200 / 39 / 22 / 2 / 6; censored 6; 65 of the 67 SLC2A2 pairs are censored low on M7. Pairs whose
+class changes: `SLC2A2_lof` x `MTTL1_3243_h30` from `suppressive` (+0.28) to **`sign_harmful`** (`eps_M` -3.09:
+M11 3.48 and 2.27 -> 0.42, two set-point lesions that fail together; synthetic `dx11` at `STD`, so that count
+rises from 31 to 32, while synthetic `dx7` falls from 58 to 48 because SLC2A2 hom now has `dx7` alone);
+x `KCNJ11_gof_mild`, `TXNIP_null`, `BBC3_null`, `BAX_null`, `HNF4A_lof` from additive to
+`diminishing`; x `MEN1_lof` from `suppressive` to additive. The pairs without `SLC2A2_lof` were not rerun; their
+singles are unchanged, and the single-genotype panel of B.4 is unchanged to the printed digits.
 
 **Pairs of individually tolerated alleles that fail together under load** (the non-trivial epistasis the screen is
 meant to find; M11 of the two singles -> pair; `STD` outcome over 40 y; K = 1, confirmed as stated):

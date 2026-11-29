@@ -16,8 +16,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from betacell.config import config_from_mapping, config_hash, run_dir
-from betacell.engine.toy import TOY_M0, ToyEvaluator, ToyModel, toy_evaluate
+from betacell.config import ConfigError, config_from_mapping, config_hash, run_dir
+from betacell.engine.toy import TOY_F_WT, TOY_M0, ToyEvaluator, ToyModel, toy_evaluate
 from betacell.params import ParamRegistry
 from betacell.screen import controls, epistasis, runner, space, store
 from betacell.screen.runner import EffectBackend, ScreenError, ToyBackend, run_chunk, run_screen, screen_status
@@ -520,13 +520,65 @@ def test_classes_of_spec_7_6_and_appendix_b1_item_11():
     assert cls(1.5, 1.6, 1.5) == "buffering"                 # same pathway: the pair equals its worse single
     assert cls(2.86, 3.36, 4.27) == "suppressive"            # SLC2A2 x MEN1 of B.5: eps +0.28, better than both
     assert cls(1.5, 2.5, 2.2) == "suppressive"               # b rescues a
-    assert cls(1.5, 1.5, 1.9) == "sign"                      # each harmful alone, beneficial with the partner
+    assert cls(1.5, 1.5, 1.9) == "sign_protective"           # each harmful alone, beneficial with the partner
     assert cls(2.0, 2.0, 1.9, tau=0.25) == "additive" and cls(2.0, 2.0, 1.9, tau=0.1) == "buffering"
-    # vectorised, and the sign flag also sees a protective allele that turns harmful (negative epistasis)
-    a, b, ab = np.array([2.73, 1.5]), np.array([2.5, 1.5]), np.array([2.2, 1.9])
-    np.testing.assert_array_equal(epistasis.sign_epistasis(ab, a, b, wt), [True, True])
-    np.testing.assert_array_equal(epistasis.classify(epistasis.eps_pair(ab, a, b, wt), ab, a, b, wt),
-                                  ["synergistic", "sign"])
+
+
+def test_decision_table_of_spec_7_6_row_by_row():
+    """Every row of the decision table of SPEC 7.6, with each boundary on the side the table puts it. Margins are
+    binary fractions (wild type 2.0, tau = 0.25), so every comparison is exact."""
+    wt, tau = 2.0, 0.25
+    cls = lambda a, b, ab: str(epistasis.classify(epistasis.eps_pair(ab, a, b, wt), ab, a, b, wt, tau))
+    flag = lambda a, b, ab: bool(epistasis.sign_epistasis(ab, a, b, wt, tau))
+    # row 1: eps < -tau with sign epistasis - a protective allele (+0.5 alone) costs 0.5 in the partner background
+    assert cls(2.5, 1.5, 1.0) == "sign_harmful" and flag(2.5, 1.5, 1.0)           # also below the worse single
+    assert cls(2.5, 3.0, 2.5) == "sign_harmful" and flag(2.5, 3.0, 2.5)           # NOT below the worse single: the
+    #                                                          earlier precedence filed this pair as "diminishing"
+    # row 2: eps < -tau, no sign epistasis, below the worse single by more than tau
+    assert cls(1.5, 1.5, 0.5) == "synergistic" and not flag(1.5, 1.5, 0.5)
+    # row 3: eps < -tau, no sign epistasis, not below the worse single (M_ab = M_min - tau is "not below")
+    assert cls(3.0, 3.0, 3.0) == "diminishing" and not flag(3.0, 3.0, 3.0)        # one ceiling
+    assert cls(3.0, 3.0, 2.75) == "diminishing" and not flag(3.0, 3.0, 2.75)      # effect in background = -tau: no flip
+    assert cls(3.0, 3.0, 2.5) == "sign_harmful"                                   # ... beyond -tau: row 1
+    # row 4: |eps| <= tau (eps = +tau and eps = -tau are additive)
+    assert cls(1.5, 1.5, 1.0) == "additive"
+    assert cls(1.25, 1.5, 1.0) == "additive" and float(epistasis.eps_pair(1.0, 1.25, 1.5, wt)) == tau
+    assert cls(1.25, 1.5, 0.5) == "additive" and float(epistasis.eps_pair(0.5, 1.25, 1.5, wt)) == -tau
+    # row 5: eps > tau with sign epistasis - a harmful allele (-0.5 alone) gains 0.5 in the partner background
+    assert cls(1.5, 1.5, 2.0) == "sign_protective" and flag(1.5, 1.5, 2.0)
+    # row 6: eps > tau, no sign epistasis, above the worse single by more than tau
+    assert cls(1.5, 2.5, 2.5) == "suppressive" and not flag(1.5, 2.5, 2.5)        # b masks the lesion a
+    # row 7: eps > tau, no sign epistasis, not above the worse single (M_ab = M_min + tau is "not above")
+    assert cls(1.0, 1.0, 1.0) == "buffering" and not flag(1.0, 1.0, 1.0)          # same pathway
+    assert cls(1.0, 1.0, 1.25) == "buffering" and cls(1.0, 1.0, 1.5) == "sign_protective"
+
+
+def test_decision_table_is_exclusive_and_exhaustive_and_sign_is_never_hidden(rng):
+    """Random margins: exactly one class per pair, taken from the seven of the table; sign epistasis implies
+    |eps| > 2 tau and always shows in the class; the old precedence (sign only for eps > tau) is told apart."""
+    n, tau = 20000, 0.15
+    wt = rng.uniform(1.5, 3.0, n)
+    a, b, ab = (rng.uniform(-1.0, 4.5, n) for _ in range(3))
+    eps = epistasis.eps_pair(ab, a, b, wt)
+    klass = epistasis.classify(eps, ab, a, b, wt, tau)
+    table = {"additive", "synergistic", "diminishing", "sign_harmful", "buffering", "suppressive", "sign_protective"}
+    assert set(klass) == table                                # every row of the table occurs
+    sign = epistasis.sign_epistasis(ab, a, b, wt, tau)
+    worst = np.minimum(a, b)
+    expected = np.select(
+        [(eps < -tau) & sign, (eps < -tau) & (ab < worst - tau), eps < -tau,
+         (eps > tau) & sign, (eps > tau) & (ab > worst + tau), eps > tau],
+        ["sign_harmful", "synergistic", "diminishing", "sign_protective", "suppressive", "buffering"], "additive")
+    np.testing.assert_array_equal(klass, expected)
+    assert np.all(np.abs(eps[sign]) > 2.0 * tau)
+    np.testing.assert_array_equal(sign, np.isin(klass, ("sign_harmful", "sign_protective")))
+    # the flipping allele of a sign_harmful pair is protective alone and harmful in the partner background
+    harmful = klass == "sign_harmful"
+    flip_a = ((a - wt) > tau) & ((ab - b) < -tau)
+    flip_b = ((b - wt) > tau) & ((ab - a) < -tau)
+    np.testing.assert_array_equal(harmful, flip_a | flip_b)
+    # under the earlier precedence these pairs were filed as synergistic or diminishing: both kinds exist
+    assert (harmful & (ab < worst - tau)).sum() > 100 and (harmful & (ab >= worst - tau)).sum() > 100
 
 
 @pytest.mark.parametrize("a, b, ab, eps, klass, synthetic", [
@@ -543,7 +595,7 @@ def test_appendix_b5_pairs_are_scored_and_classified_as_printed(a, b, ab, eps, k
     t_fail = lambda m: 5.0 if m < 1.0 else np.nan              # STD is ladder level log2 S = 1
     evals = pd.DataFrame({"genotype_id": ["WT", "a", "b", "ab"], "member_id": NOMINAL_MEMBER,
                           "M11": [wt, a, b, ab], "c11": 0, "t_dx11": [t_fail(m) for m in (wt, a, b, ab)],
-                          "t_dx7": np.nan, "lnF": 0.0, "invalid": False})
+                          "t_dx7": np.nan, "F_end": 1.0, "invalid": False})
     genotypes = pd.DataFrame({"genotype_id": ["WT", "a", "b", "ab"],
                               "loci": pd.Series([[], ["a"], ["b"], ["a", "b"]], dtype=object)})
     row = epistasis.epistasis_table(evals, genotypes, tau=0.25, phenotypes=("M11",)).iloc[0]
@@ -603,7 +655,7 @@ def test_appendix_b5_class_counts_of_the_nominal_screen():
     ids = np.array(["+".join(s) or "WT" for s in sets], dtype=object)
     evals = pd.DataFrame({"genotype_id": ids[run], "member_id": NOMINAL_MEMBER, "M11": margin[run] / 64.0,
                           "c11": censor[run].astype(np.int64), "t_dx11": np.where(fails[run] == 1, 1.0, np.nan),
-                          "t_dx7": np.nan, "lnF": 0.0, "invalid": False})
+                          "t_dx7": np.nan, "F_end": 1.0, "invalid": False})
     genotypes = pd.DataFrame({"genotype_id": ids[run],
                               "loci": pd.Series([s for s, keep in zip(sets, run) if keep], dtype=object)})
     assert evals["M11"].iloc[0] == pytest.approx(2.23, abs=0.005)                 # wild-type M11
@@ -617,14 +669,80 @@ def test_appendix_b5_class_counts_of_the_nominal_screen():
     assert ((value < -0.25).sum(), (value > 0.25).sum()) == (57, 8)
     assert (round(value.min(), 2), round(value.max(), 2)) == (-1.09, 0.59)
     counts = exact["class"].value_counts().to_dict()
-    positive = sum(counts.get(k, 0) for k in ("buffering", "suppressive", "sign"))
-    assert (counts["additive"], counts["diminishing"], counts["synergistic"], positive) == (2204, 35, 22, 8)
+    positive = sum(counts.get(k, 0) for k in epistasis.PROTECTIVE_CLASSES)
+    # B.5 prints additive / diminishing / synergistic / positive = 2204 / 35 / 22 / 8. With the decision table of
+    # SPEC 7.6 one of the 35 is sign_harmful: GCK_lof het (3.30) x SLC2A2_lof hom (2.86) -> 3.02, where the SLC2A2
+    # allele (+0.63 alone) costs 0.28 in the GCK background
+    assert (counts["additive"], counts["diminishing"], counts["sign_harmful"], counts["synergistic"], positive) == (
+        2204, 34, 1, 22, 8)
+    harmful = exact[exact["class"] == "sign_harmful"].iloc[0]
+    assert harmful["eps_M"] == pytest.approx(-0.91, abs=0.01) and harmful["M_set"] == pytest.approx(3.02, abs=0.005)
+    assert harmful["M_worst"] == pytest.approx(2.86, abs=0.005) and bool(harmful["sign_epistasis"])
     assert int(eps["synthetic"].sum()) == 31                                      # synthetic dx11 at STD
-    # the six censored pairs fail at every level: an upper bound on eps_M that still settles the class
-    assert (eps.loc[eps["censored"] != 0, "class"] == "synergistic").all()
+    # the six censored pairs fail at every level: an upper bound on eps_M that still settles the class. In two of
+    # them the partner of HNF1A_lof is protective on M11 alone (above the wild type by more than tau): sign_harmful
+    censored = eps[eps["censored"] != 0]
+    assert censored["class"].value_counts().to_dict() == {"synergistic": 4, "sign_harmful": 2}
+    assert (censored.loc[censored["class"] == "sign_harmful", "M_worst"] < 2.23).all()      # HNF1A_lof het, 2.02
     # with the noise floor tau = 0.15 of SPEC 7.6 more pairs leave "additive"
     at_tau = epistasis.epistasis_table(evals, genotypes, tau=0.15, phenotypes=("M11",))
     assert (at_tau.loc[at_tau["censored"] == 0, "class"] == "additive").sum() == 2146
+
+
+def test_eps_f_floors_the_functional_mass_itself_not_its_ratio_to_the_wild_type():
+    """SPEC 7.6: eps_F = ln F_ab - ln F_a - ln F_b + ln F_wt with every F floored at 1e-3 (absolute, fraction of
+    the reference adult cell number). Flooring ln(F/F_wt) instead - what the code did - is off by ln F_wt per
+    floored term: 0.27 at STD, where the wild type has F = 1.31 (Appendix B.4)."""
+    F_wt, F_a, F_b = 1.31, 1.07, 0.84
+    floor = 1.0e-3
+
+    def eps_F(F_ab: float, wild: float = F_wt) -> float:
+        evals = pd.DataFrame({"genotype_id": ["WT", "a", "b", "ab"], "member_id": NOMINAL_MEMBER,
+                              "M11": [2.23, 1.95, 1.98, 1.02], "c11": 0, "t_dx11": np.nan, "t_dx7": np.nan,
+                              "F_end": [wild, F_a, F_b, F_ab], "invalid": False})
+        evals["lnF"] = np.log(np.maximum(evals["F_end"], 1e-9) / wild)       # the 5.5 metric: not used for eps_F
+        genotypes = pd.DataFrame({"genotype_id": ["WT", "a", "b", "ab"],
+                                  "loci": pd.Series([[], ["a"], ["b"], ["a", "b"]], dtype=object)})
+        return float(epistasis.epistasis_table(evals, genotypes, f_floor=floor, phenotypes=("M11",))["eps_F"].iloc[0])
+
+    spec = lambda F_ab, wild=F_wt: (math.log(max(F_ab, floor)) - math.log(F_a) - math.log(F_b) + math.log(wild))
+    relative = lambda F_ab: (max(math.log(F_ab / F_wt), math.log(floor)) - math.log(F_a / F_wt)
+                             - math.log(F_b / F_wt))                         # the earlier (wrong) definition
+    # above the floor the two definitions are the same number
+    assert eps_F(0.39) == pytest.approx(spec(0.39), abs=1e-12) == pytest.approx(relative(0.39), abs=1e-12)
+    # an extinct pair: the SPEC value, which differs from the relative floor by exactly ln F_wt
+    for F_ab in (0.0, 1e-9, 5e-4):
+        assert eps_F(F_ab) == pytest.approx(spec(F_ab), abs=1e-12)
+        assert eps_F(F_ab) == pytest.approx(math.log(floor) - math.log(F_a * F_b / F_wt), abs=1e-12)
+    assert relative(1e-9) - eps_F(1e-9) == pytest.approx(math.log(F_wt), abs=1e-12)          # 0.27
+    assert abs(relative(1e-9) - eps_F(1e-9)) > 0.25
+    # between the two floors (1e-3 < F < 1e-3 F_wt would be floored by the relative rule only)
+    assert eps_F(1.2e-3) == pytest.approx(spec(1.2e-3), abs=1e-12) and relative(1.2e-3) != pytest.approx(spec(1.2e-3))
+    # the wild-type term is ln F_wt (it is not 0), and a floored wild type is floored too
+    assert eps_F(0.39, wild=1.0) - eps_F(0.39, wild=F_wt) == pytest.approx(-math.log(F_wt), abs=1e-12)
+    assert eps_F(0.39, wild=1e-6) == pytest.approx(spec(0.39, floor), abs=1e-12)
+    # no F_end column: eps_F cannot be computed from lnF, and that is an error, not a silent NaN
+    evals = pd.DataFrame({"genotype_id": ["WT", "a"], "member_id": NOMINAL_MEMBER, "M11": [2.23, 1.9], "c11": 0,
+                          "lnF": 0.0, "invalid": False})
+    genotypes = pd.DataFrame({"genotype_id": ["WT", "a"], "loci": pd.Series([[], ["a"]], dtype=object)})
+    with pytest.raises(ValueError, match="F_end"):
+        epistasis.epistasis_table(evals, genotypes)
+
+
+def test_eps_f_floor_binds_on_the_toy_kernel_and_matches_spec_7_6():
+    """The toy kernel reports F_end below the 1e-3 floor for strongly failing sets; eps_F of such a pair is the
+    SPEC formula evaluated by hand from the four F_end values."""
+    model = planted_model(pairs={("slow.aox", "slow.q_mph"): -6.0}, linear={n: 1.0 for n in NAMES})
+    x = {"slow.aox": -0.9, "slow.q_mph": -0.9}
+    evals, genotypes = toy_tables(model, all_subsets(x, 2))
+    F = evals.set_index("genotype_id")["F_end"]
+    assert F["WT"] == TOY_F_WT and F["slow.aox+slow.q_mph"] < 1e-3 < F["slow.aox"]           # the floor binds
+    eps = epistasis.epistasis_table(evals, genotypes, phenotypes=("M11",)).iloc[0]
+    by_hand = math.log(1e-3) - math.log(F["slow.aox"]) - math.log(F["slow.q_mph"]) + math.log(TOY_F_WT)
+    assert eps["eps_F"] == pytest.approx(by_hand, abs=1e-12)
+    lnF = evals.set_index("genotype_id")["lnF"]
+    relative = max(lnF["slow.aox+slow.q_mph"], math.log(1e-3)) - lnF["slow.aox"] - lnF["slow.q_mph"]
+    assert relative - eps["eps_F"] == pytest.approx(math.log(TOY_F_WT), abs=1e-12)
 
 
 def test_eps_scaled_and_eps_min():
@@ -685,7 +803,7 @@ def test_n13_censoring_propagates_as_inequality():
 
 def test_synthetic_definition_driven_dose_response_and_invalid_flags():
     wt = 2.23
-    base = dict(member_id=NOMINAL_MEMBER, c11=0, c7=0, lnF=0.0, invalid=False)
+    base = dict(member_id=NOMINAL_MEMBER, c11=0, c7=0, F_end=1.0, invalid=False)
     ids = ["WT", "a", "b", "c", "ab", "ac", "bc"]
     evals = pd.DataFrame({"genotype_id": ids, "M11": [wt, 1.6, 1.5, 0.8, 0.7, 0.5, 1.2],
                           "M7": [wt, 1.6, 1.5, 0.8, 0.7, 0.5, 1.2],
@@ -733,7 +851,7 @@ def test_summary_robust_calls_and_candidate_tables():
     assert syn["q05"] <= syn["median"] <= syn["q95"] < -0.25
     assert syn["median"] == pytest.approx(-6.0 * 0.16, rel=0.1) and syn["nominal_eps"] == pytest.approx(-0.96)
     assert syn["P_fail"] == 1.0 and syn["P_fail_single"] == 0.0 and syn["P_synthetic"] == 1.0
-    assert res["P_res"] == 1.0 and res["robust"] and res["class_mode"] in ("buffering", "suppressive", "sign")
+    assert res["P_res"] == 1.0 and res["robust"] and res["class_mode"] in epistasis.PROTECTIVE_CLASSES
     plain = s.drop(index=["slow.aox+slow.q_mph", "slow.chop+slow.fold"])
     assert not plain["robust"].any() and (plain["class_mode"] == "additive").all()
     tables = epistasis.candidate_tables(summary)
@@ -847,6 +965,7 @@ class FlakyEvaluator:
     """Toy evaluator that crashes on rows carrying a ``slow.fold`` lesion while the flag file exists."""
 
     fingerprint = "flaky-toy-v1"
+    is_toy = True               # a wrapper of the toy kernel: the acceptance gate does not apply
 
     def __init__(self, flag: str) -> None:
         self.flag = flag
@@ -863,6 +982,7 @@ class CountingEvaluator:
     """Toy evaluator that records how many rows it was asked to simulate (single-process runs only)."""
 
     fingerprint = "counting-toy-v1"
+    is_toy = True               # a wrapper of the toy kernel: the acceptance gate does not apply
 
     def __init__(self) -> None:
         self.inner = ToyEvaluator(model=planted_model())
@@ -894,7 +1014,7 @@ def test_n08_the_screen_has_twenty_genotypes_and_a_complete_run_directory(n08_re
     assert set(ens["member_id"]) == {0, 1, 2} and (ens["K"] == 3).all() and (evals["dt"] == 5.0).all()
     assert ens.groupby("member_id").size().nunique() == 1
     for column in ("genotype_id", "member_id", "stage", "profile", "K", "dt", "M7", "c7", "M11", "c11", "M_imm",
-                   "c_imm", "t_dx7", "t_dx11", "lnF", "L_death_30", "L_dediff_45", "L_func_60", "D_cum", "G_fast_1y",
+                   "c_imm", "t_dx7", "t_dx11", "lnF", "F_end", "L_death_30", "L_dediff_45", "L_func_60", "D_cum", "G_fast_1y",
                    "G_fast_end", "I_fast_1y", "A1c_end", "hypo", "class", "clipped", "extrapolated", "nonmonotone",
                    "n_fallback", "invalid", "wall_ms"):
         assert column in evals.columns, column
@@ -905,7 +1025,8 @@ def test_n08_the_screen_has_twenty_genotypes_and_a_complete_run_directory(n08_re
     assert (st.read("members")["M11_wt"] == TOY_M0).all()
     manifest = st.read_manifest()
     assert manifest["status"] == "complete" and manifest["result_hash"] == frame_hash(evals, exclude=("wall_ms",))
-    assert [s["stage"] for s in manifest["stages"]] == ["N", "E"] and manifest["timings"]["evaluations"] == len(evals)
+    assert [s["stage"] for s in manifest["stages"]] == ["N", "E", "C"]            # C: confirmation of the hits
+    assert manifest["timings"]["evaluations"] == len(evals)
     assert all(s["chunks"] > 1 and s["chunks_run"] == s["chunks"] for s in manifest["stages"])
     status = screen_status(cfg)
     assert status["planned"].all() and (status["chunks"] == status["chunks_done"]).all()
@@ -971,12 +1092,12 @@ def test_resume_skips_finished_work_and_restores_a_lost_part(n08_reference, tmp_
     first = result_hash(root)
     assert first == result_hash(n08_reference[1])
     run_screen(cfg, workers=1, backend=backend)
-    assert [s["chunks_run"] for s in RunStore(root).read_manifest()["stages"]] == [0, 0]
+    assert [s["chunks_run"] for s in RunStore(root).read_manifest()["stages"]] == [0, 0, 0]     # N, E, confirmation
     RunStore(root).part_stem("E", 1).with_suffix(".parquet").unlink()
     (root / "evals.parquet").unlink()
     run_screen(cfg, workers=1, backend=backend)
     manifest = RunStore(root).read_manifest()
-    assert [s["chunks_run"] for s in manifest["stages"]] == [0, 1] and manifest["result_hash"] == first
+    assert [s["chunks_run"] for s in manifest["stages"]] == [0, 1, 0] and manifest["result_hash"] == first
     fresh = run_screen(cfg, workers=1, backend=backend, resume=False)
     manifest = RunStore(fresh).read_manifest()
     assert all(s["chunks_run"] == s["chunks"] for s in manifest["stages"]) and manifest["result_hash"] == first
@@ -1125,7 +1246,7 @@ def test_planted_epistasis_is_recovered_by_the_screen(planted_run):
     assert syn["basis"] == "ensemble" and syn["robust"] and syn["class_mode"] == "synergistic" and syn["P_syn"] == 1.0
     assert syn["median"] == pytest.approx(-6.0 * LN07 ** 2, rel=0.15)
     res = s.loc[_gid("slow.f_mis", "slow.fold")]
-    assert res["robust"] and res["P_res"] == 1.0 and res["class_mode"] in ("buffering", "suppressive", "sign")
+    assert res["robust"] and res["P_res"] == 1.0 and res["class_mode"] in epistasis.PROTECTIVE_CLASSES
     tables = epistasis.candidate_tables(summary)
     assert tables["synergy"]["set_id"].tolist()[0] == _gid("slow.aox", "slow.q_mph")
     assert _gid("slow.f_mis", "slow.fold") in tables["rescue"]["set_id"].tolist()
@@ -1192,7 +1313,8 @@ def test_beam_expansion_reports_minimal_failing_sets(planted_run):
     parent_loci = st.read("genotypes").set_index("genotype_id")["loci"]
     assert all(any(set(parent_loci[p]) <= set(child) for p in parents) for child in beam["loci"])
     failing = st.read("failing_sets")
-    assert list(failing.columns) == ["set_id", "order", "loci", "M11", "t_dx11", "n_subsets", "n_evaluated", "complete"]
+    assert list(failing.columns) == ["set_id", "order", "loci", "M11", "t_dx11", "n_subsets", "n_evaluated", "complete",
+                                     "labels"]
     fails = {frozenset(l): not math.isnan(t) for l, t in zip(parent_loci.reindex(nominal["genotype_id"]),
                                                              nominal["t_dx11"])}
     assert len(failing) > 0
@@ -1224,7 +1346,7 @@ def test_c01_sham_alleles_give_eps_exactly_zero(planted_run):
     wt = evals[evals["order"] == 0].drop_duplicates("member_id").set_index("member_id")
     single = evals[evals["genotype_id"].str.startswith("SHAM") & (evals["order"] == 1)]
     assert len(single) == 5 * 7
-    for column in ("M7", "M11", "M_imm", "lnF", "G_fast_end"):
+    for column in ("M7", "M11", "M_imm", "lnF", "F_end", "G_fast_end"):
         assert (single[column].to_numpy() == wt[column].reindex(single["member_id"]).to_numpy()).all()
     checks = st.read("controls").set_index(["control", "check"])
     assert checks.at[("sham", "eps_zero"), "passed"] and checks.at[("sham", "eps_zero"), "value"] == 0.0
@@ -1464,3 +1586,294 @@ def test_catalog_backend_runs_the_toy_kernel_on_catalog_loci(tmp_path):
     assert all(e.kind == "set" for l in by_gene["slow.m_frac"] for e in l.effects)
     assert [e.value for l in by_gene["fast.v_GK"] for e in l.effects] == [0.7, 1.4]
     assert not any(g.startswith("num.decoy_") for g in by_gene)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# quarantine and caveat labels in the run directory (SPEC 7.9, 9.6)
+# ---------------------------------------------------------------------------------------------------------------------
+#: SPEC 9.6 for the human profile: labels of the core / anchor alleles that carry any.
+SPEC_9_6_HUMAN = {
+    "KCNJ11_lof": {"quarantined", "direction_only"},        # human severity of K(ATP) loss: G08 fails, direction only
+    "ABCC8_lof": {"quarantined", "direction_only"},
+    "EIF2AK3_lof": {"quarantined", "calibrated_severity"},  # PERK arm (G12, E09); start value calibrated
+    "PPP1R15B_lof": {"quarantined"},                        # PERK arm
+    "WFS1_lof": {"calibrated_severity"},                    # passes G13 only through leak x5
+    "HNF1A_lof": {"direction_only"},                        # until G14 passes
+}
+
+
+def test_labels_of_spec_9_6_reach_every_table_of_a_run_on_the_real_catalog(tmp_path):
+    """No row of ``genotypes``, ``summary``, the candidate tables or ``failing_sets`` shows a quarantined,
+    direction-only or calibrated-severity allele without its label (the KCNJ11_lof and ABCC8_lof rows used to
+    have empty flags)."""
+    from betacell.genes.catalog import load_catalog
+    from betacell.genes.schema import CAVEAT_KINDS
+    assert space.LABEL_KINDS == CAVEAT_KINDS
+    catalog = load_catalog(registry=ParamRegistry.load("human", calibrated=False))
+    for allele, kinds in SPEC_9_6_HUMAN.items():            # the catalog states SPEC 9.6 (and nothing else here)
+        assert set(catalog.labels(allele)) == kinds, allele
+    clean = ["GCK_lof", "BCL2L11_null", "NFE2L2_red"]
+    assert not any(catalog.labels(a) for a in clean)
+    backend = runner.CatalogBackend(catalog, "core", ToyEvaluator())
+    cfg = make_cfg(tmp_path, "labels", panel="core", stages=["N", "E"], chunk_rows=500, relevance=0.05,
+                   loci=[*SPEC_9_6_HUMAN, *clean], ensemble={"n_members": 3})
+    st = RunStore(run_screen(cfg, workers=1, backend=backend))
+    genotypes = st.read("genotypes").set_index("genotype_id")
+    assert {"labels", "label_detail"} <= set(genotypes.columns)
+
+    def expected(loci: list[str]) -> list[str]:
+        alleles = [l.split("@")[0] for l in loci if l.split("@")[0] in catalog.alleles]      # not dose-curve points
+        kinds = set().union(*(set(catalog.labels(a)) for a in alleles)) if alleles else set()
+        return [k for k in CAVEAT_KINDS if k in kinds]
+
+    assert len(genotypes) > 60
+    for gid, row in genotypes.iterrows():
+        want = expected(list(row["loci"]))
+        assert row["labels"] == ",".join(want), gid
+        flags = row["flags"].split(",") if row["flags"] else []
+        assert [f for f in flags if f in CAVEAT_KINDS] == want, gid                # ... and inside `flags`
+        assert sorted({d.split(":", 1)[0] for d in row["label_detail"]}) == sorted(want), gid
+    for gid in ("KCNJ11:KCNJ11_lof/+", "ABCC8:ABCC8_lof/+"):
+        assert genotypes.at[gid, "labels"] == "quarantined,direction_only"
+        assert {"quarantined", "direction_only"} <= set(genotypes.at[gid, "flags"].split(","))
+    pair = "GCK:GCK_lof/+ | KCNJ11:KCNJ11_lof/+"
+    assert genotypes.at[pair, "label_detail"] == ["quarantined:KCNJ11_lof@het", "direction_only:KCNJ11_lof@het"]
+    assert genotypes.at["GCK:GCK_lof/+", "labels"] == "" and genotypes.at["WT", "labels"] == ""
+    assert genotypes.at["HNF1A:HNF1A_lof/+ | WFS1:WFS1_lof/+", "labels"] == "direction_only,calibrated_severity"
+    # summary, the candidate tables made from it, and the minimal failing sets carry the genotype's labels
+    summary = st.read("summary")
+    assert len(summary) and (summary["labels"].to_numpy() == genotypes["labels"].reindex(summary["set_id"]).to_numpy()).all()
+    labelled = summary[summary["set_id"].str.contains("KCNJ11_lof|ABCC8_lof")]
+    assert len(labelled) and labelled["labels"].str.contains("quarantined").all()
+    tables = epistasis.candidate_tables(summary, relevance=cfg.relevance)
+    shown = pd.concat(tables.values())
+    assert len(shown) and (shown["labels"].to_numpy() == genotypes["labels"].reindex(shown["set_id"]).to_numpy()).all()
+    assert shown["labels"].str.contains("quarantined").any()         # a quarantined set is listed - with its label
+    failing = st.read("failing_sets")
+    assert (failing["labels"].to_numpy() == genotypes["labels"].reindex(failing["set_id"]).to_numpy()).all()
+
+
+def test_combination_quarantine_and_profile_specific_labels(tmp_path):
+    """SPEC 9.6: dominant INS misfolding x CHOP is quarantined in the mouse profile as a combination (neither
+    allele alone); the K(ATP) severity and HNF1A labels hold for the human profile only."""
+    from betacell.genes.catalog import load_catalog
+    cfg = make_cfg(tmp_path)
+    for profile, combo in (("mouse", ("quarantined:ins_misfold_x_chop_mouse",)), ("human", ())):
+        catalog = load_catalog(registry=ParamRegistry.load(profile, calibrated=False))
+        backend = runner.CatalogBackend(catalog, "core", ToyEvaluator())
+        adapt = lambda allele: backend._adapt(catalog.locus(allele))
+        ins, chop, katp, hnf1a = (adapt(a) for a in ("INS_misfold", "DDIT3_null", "KCNJ11_lof", "HNF1A_lof"))
+        own = tuple(f"{k}:{ins.id}" for k in ins.labels)
+        assert backend.set_labels(cfg, (ins, chop)) == own + combo
+        assert backend.set_labels(cfg, (chop,)) == () and backend.set_labels(cfg, (ins,)) == own
+        if profile == "human":
+            assert ins.labels == ("direction_only",) and hnf1a.labels == ("direction_only",)
+            assert katp.labels == ("quarantined", "direction_only")
+        else:
+            assert ins.labels == () and hnf1a.labels == () and katp.labels == ()
+    # a locus cannot carry a label outside SPEC 9.6, and the default backend reports the labels of its loci
+    with pytest.raises(ValueError, match="labels"):
+        space.ScreenLocus(gene="G", allele="G_x", labels=("validated",))
+    locus = space.ScreenLocus(gene="G", allele="G_x", zygosity="het", labels=("calibrated_severity", "quarantined"))
+    assert locus.labels == ("quarantined", "calibrated_severity")              # canonical order
+    assert ToyBackend(profile="human", calibrated=False).set_labels(cfg, (locus,)) == (
+        "quarantined:G_x@het", "calibrated_severity:G_x@het")
+    duck = type("DuckLocus", (), {"gene": "G", "allele_id": "G_x", "labels": ("quarantined",)})()
+    assert space.as_locus(duck).labels == ("quarantined",)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# acceptance gate of a screen (SPEC 9, 8.4.1)
+# ---------------------------------------------------------------------------------------------------------------------
+class ModelLikeEvaluator(ToyEvaluator):
+    """The toy arithmetic WITHOUT the ``is_toy`` mark: to the runner this is a kernel that simulates the model, so
+    the acceptance gate applies (cheap stand-in for the engine in the gate tests)."""
+
+    is_toy = False
+
+
+def _scoreboard(profile: str = "human", *, failing: int = 0, unjudged: int = 0, calibrated: bool = False,
+                model_version: str | None = None):
+    """A scoreboard over the hard and hard-q rows of ``profile``: all pass, except ``failing`` hard rows that fail
+    and ``unjudged`` rows without a protocol."""
+    import betacell
+    from betacell.validation.registry import load_targets
+    from betacell.validation.runner import Result, Scoreboard
+
+    targets = load_targets()
+    hard = [t for t in targets.select(profile=profile) if t.is_hard]
+    fail_keys = {t.key for t in [t for t in hard if t.tier == "hard"][:failing]}
+    open_keys = {t.key for t in [t for t in hard if t.key not in fail_keys][:unjudged]}
+    results = [Result(t, "fail", 0.0) if t.key in fail_keys else
+               Result(t, "not implemented") if t.key in open_keys else Result(t, "pass", 1.0) for t in hard]
+    meta = {"model_version": betacell.MODEL_VERSION if model_version is None else model_version,
+            "calibrated": calibrated}
+    return Scoreboard(results, profiles=(profile,), all_targets=targets, meta=meta)
+
+
+def test_a_model_screen_is_refused_while_hard_rows_are_unjudged_unless_overridden(tmp_path, reg_human):
+    """The gate "a hard failure blocks screens" (SPEC 9) used to be ineffective: a scoreboard whose protocols are
+    'not implemented' read passed = True. Now a screen of the model needs gate PASS or the explicit override, and
+    the manifest says which."""
+    panel = runner.toy_panel(reg_human)[:3]
+    gated = runner.EffectBackend(panel, ModelLikeEvaluator(), base=reg_human.defaults())
+    cfg = make_cfg(tmp_path, "gate")
+    assert cfg.require_acceptance == "pass" and gated.gated(cfg)
+    # 1. the real scoreboard of this build: no protocol judged any hard row -> refused, nothing written
+    with pytest.raises(runner.ScreenError, match="UNVERIFIED.*105 hard or hard-q rows were not judged.*require_acceptance"):
+        run_screen(cfg, workers=1, backend=gated)
+    with pytest.raises(runner.ScreenError, match="UNVERIFIED"):
+        runner.run_chunk(cfg, "N", 0, backend=gated)
+    assert not run_dir(cfg).exists()
+    # 2. the explicit override runs, and the manifest records the verdict, the override and the scoreboard
+    override = make_cfg(tmp_path, "gate", require_acceptance="unverified")
+    assert run_dir(override) != run_dir(cfg)                             # the override is part of the config hash
+    manifest = RunStore(run_screen(override, workers=1, backend=gated)).read_manifest()
+    assert manifest["acceptance"] == {"applied": True, "gate": "unverified", "required": "unverified",
+                                      "override": True, "hard_failures": [], "n_hard_unverified": 105,
+                                      "n_hard_missing": 0}
+    assert manifest["config"]["screen"]["require_acceptance"] == "unverified"
+    assert manifest["scoreboard"]["gate"] == "unverified" and manifest["scoreboard"]["passed"] is False
+    assert manifest["scoreboard"]["counts"] == {"not implemented": 105} and manifest["status"] == "complete"
+    # 3. every hard row judged and passing: runs without any override
+    passing = make_cfg(tmp_path, "gate-pass")
+    manifest = RunStore(run_screen(passing, workers=1, backend=gated, scoreboard=_scoreboard())).read_manifest()
+    assert manifest["acceptance"]["gate"] == "pass" and manifest["acceptance"]["override"] is False
+    assert manifest["scoreboard"]["passed"] is True
+    # 4. one unjudged hard row is enough to refuse; a failing hard row is refused even under "unverified"
+    one_open = make_cfg(tmp_path, "gate-open")
+    with pytest.raises(runner.ScreenError, match="UNVERIFIED.*1 hard or hard-q rows"):
+        run_screen(one_open, workers=1, backend=gated, scoreboard=_scoreboard(unjudged=1))
+    for level in ("pass", "unverified"):
+        failing = make_cfg(tmp_path, f"gate-fail-{level}", require_acceptance=level)
+        with pytest.raises(runner.ScreenError, match="FAIL.*hard failures.*require_acceptance = 'any'"):
+            run_screen(failing, workers=1, backend=gated, scoreboard=_scoreboard(failing=2))
+        assert not run_dir(failing).exists()
+    anyway = make_cfg(tmp_path, "gate-any", require_acceptance="any")
+    manifest = RunStore(run_screen(anyway, workers=1, backend=gated,
+                                   scoreboard=_scoreboard(failing=2))).read_manifest()
+    assert manifest["acceptance"]["gate"] == "fail" and manifest["acceptance"]["override"] is True
+    assert len(manifest["acceptance"]["hard_failures"]) == 2 and manifest["scoreboard"]["gate"] == "fail"
+    # 5. a scoreboard of another profile, model version or calibration setting is not accepted
+    for stale in (_scoreboard("mouse"), _scoreboard(model_version="0" * 12), _scoreboard(calibrated=True)):
+        with pytest.raises(runner.ScreenError, match="does not belong to this run"):
+            run_screen(make_cfg(tmp_path, "gate-stale"), workers=1, backend=gated, scoreboard=stale)
+    # 6. a resumed run keeps the record written when the directory was created
+    again = RunStore(run_screen(override, workers=1, backend=gated)).read_manifest()
+    assert again["acceptance"]["override"] is True and again["acceptance"]["gate"] == "unverified"
+
+
+def test_toy_runs_are_not_gated_and_say_so(tmp_path, reg_human):
+    cfg = make_cfg(tmp_path, "toy-gate")
+    backend = ToyBackend(runner.toy_panel(reg_human)[:3], profile="human", calibrated=False)
+    assert not backend.gated(cfg) and ToyEvaluator.is_toy
+    manifest = RunStore(run_screen(cfg, workers=1, backend=backend)).read_manifest()
+    assert manifest["acceptance"]["applied"] is False and manifest["acceptance"]["gate"] is None
+    assert manifest["scoreboard"] is None and "toy" in manifest["acceptance"]["note"]
+    # the real kernel (no injected evaluator) is gated
+    assert runner.EffectBackend(backend.loci(cfg), None).gated(cfg)
+    with pytest.raises(ConfigError, match="require_acceptance"):
+        make_cfg(tmp_path, "bad", require_acceptance="maybe")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# numerical confirmation of the reported hits (SPEC 7.7, 7.8)
+# ---------------------------------------------------------------------------------------------------------------------
+class StepSensitiveEvaluator(ToyEvaluator):
+    """Toy kernel whose planted interactions exist at 5-day steps only: below that step it is purely additive. A
+    hit of such a kernel is a step-size artefact and must not survive the confirmation."""
+
+    is_toy = True
+    fingerprint = "step-sensitive-toy-v1"
+
+    def __init__(self, model: ToyModel) -> None:
+        super().__init__(model=model)
+        self.additive = ToyEvaluator(model=ToyModel.planted(model.names, linear={
+            n: float(model.linear["M11"][i]) for i, n in enumerate(model.names)}))
+
+    def __call__(self, p, *, immune=False):
+        if p.scalar("num.dt") < 5.0:
+            return self.additive(p, immune=immune)
+        return super().__call__(p, immune=immune)
+
+
+def test_confirmation_numerics_are_half_step_seven_classes_and_two_more_rounds(tmp_path, reg_human):
+    """SPEC 7.7 / 7.8 / B.2: hits are confirmed at 2.5-day steps (half of 5), K = 7 and 4 + 2 bisection rounds."""
+    cfg = make_cfg(tmp_path)
+    p = reg_human.defaults()
+    assert (cfg.confirm_dt_factor, cfg.K_confirm, cfg.confirm_extra_rounds, cfg.top_hits) == (0.5, 7, 2, 50)
+    screen = runner._run_params(cfg, p, runner._stage_K(cfg, "N"), "N")
+    assert (screen.scalar("num.dt"), screen.scalar("num.K"), screen.scalar("num.bisect_rounds")) == (5.0, 1.0, 4.0)
+    confirm = runner._run_params(cfg, p, runner._stage_K(cfg, "C"), "C")
+    assert (confirm.scalar("num.dt"), confirm.scalar("num.K"), confirm.scalar("num.bisect_rounds")) == (2.5, 7.0, 6.0)
+    # relative to the run's own numerics, and K_confirm is not overridden by [run] K
+    custom = config_from_mapping({"run": {"dt": 2.0, "bisect_rounds": 3, "K": 1, "calibrated": False},
+                                  "screen": {"kernel": "toy", "panel": "toy", "confirm_dt_factor": 0.25}})
+    confirm = runner._run_params(custom, p, runner._stage_K(custom, "C"), "C")
+    assert (confirm.scalar("num.dt"), confirm.scalar("num.K"), confirm.scalar("num.bisect_rounds")) == (0.5, 7.0, 5.0)
+    with pytest.raises(ConfigError, match="top_hits"):
+        make_cfg(tmp_path, "bad", top_hits=-1)
+
+
+def test_reported_hits_are_reevaluated_at_the_confirmation_numerics(planted_run):
+    cfg, st, model, loci = planted_run
+    confirmation = st.read("confirmation")
+    assert list(confirmation.columns) == list(runner.CONFIRMATION_COLUMNS) and "confirmation" in store.TABLES
+    tables = epistasis.candidate_tables(st.read("summary"), relevance=cfg.relevance, p_robust=cfg.p_robust,
+                                        p_fail_single_max=cfg.p_fail_single_max, p_fail_set_min=cfg.p_fail_set_min)
+    # every reported hit of every candidate table is there, in the table's order, and nothing else
+    assert sum(len(t) for t in tables.values()) == len(confirmation) > 3
+    for name, table in tables.items():
+        rows = confirmation[confirmation["table"] == name]
+        assert list(rows["set_id"]) == list(table["set_id"]) and list(rows["rank"]) == list(range(1, len(table) + 1))
+    assert _gid("slow.aox", "slow.q_mph") in set(confirmation.loc[confirmation["table"] == "synergy", "set_id"])
+    # the numerics of the two evaluations
+    assert (confirmation["dt"] == 5.0).all() and (confirmation["dt_confirm"] == 2.5).all()
+    assert (confirmation["K_confirm"] == 7).all() and (confirmation["rounds_confirm"] == 6).all()
+    assert set(confirmation["K"]) <= {1, 3}
+    plan = st.read_plan("C")
+    assert (plan["K"] == 7).all() and (plan["dt"] == 2.5).all() and (plan["tag"] == "confirm").all()
+    assert (plan["member_id"] == NOMINAL_MEMBER).all() and "WT" in set(plan["genotype_id"])
+    hit_loci = st.read("genotypes").set_index("genotype_id")["loci"]
+    for set_id in confirmation["set_id"]:                                # every subset of every hit was evaluated
+        subsets = {space.genotype_id([next(l for l in loci if l.id == i) for i in combo])
+                   for k in range(len(hit_loci[set_id]) + 1) for combo in itertools.combinations(hit_loci[set_id], k)}
+        assert subsets <= set(plan["genotype_id"])
+    # the toy kernel does not depend on step or class count: every call is confirmed with identical numbers
+    assert confirmation["confirmed"].all() and confirmation["same_class"].all()
+    np.testing.assert_allclose(confirmation["eps_M_confirm"], confirmation["eps_M"], rtol=0, atol=1e-12)
+    np.testing.assert_array_equal(confirmation["t_dx11_confirm"].to_numpy(), confirmation["t_dx11"].to_numpy())
+    manifest = st.read_manifest()
+    assert manifest["status"] == "complete" and manifest["stages"][-1]["stage"] == "C"
+    assert manifest["confirmation"]["hits"] == len(confirmation) == manifest["confirmation"]["confirmed"]
+    assert manifest["confirmation"]["hash"] == frame_hash(confirmation)
+    assert (manifest["confirmation"]["dt_factor"], manifest["confirmation"]["K"]) == (0.5, 7)
+    labels = st.read("genotypes").set_index("genotype_id")["labels"]
+    assert (confirmation["labels"].to_numpy() == labels.reindex(confirmation["set_id"]).to_numpy()).all()
+
+
+def test_a_hit_that_is_a_step_size_artefact_is_not_confirmed(tmp_path, reg_human):
+    model = planted_model(pairs={("slow.aox", "slow.q_mph"): -6.0, ("slow.f_mis", "slow.fold"): 5.0},
+                          linear={n: 0.5 for n in NAMES})
+    loci = [locus(n, n, 0.7, allele=f"{n}_lo") for n in NAMES[:4]]
+    backend = EffectBackend(loci, StepSensitiveEvaluator(model), base=reg_human.defaults(), controls=False)
+    cfg = make_cfg(tmp_path, "artefact", stages=["N"], chunk_rows=64)
+    st = RunStore(run_screen(cfg, workers=1, backend=backend))
+    confirmation = st.read("confirmation").set_index("set_id")
+    synergy = _gid("slow.aox", "slow.q_mph")
+    assert confirmation.at[synergy, "table"] == "synergy" and confirmation.at[synergy, "class"] == "synergistic"
+    assert confirmation.at[synergy, "eps_M"] == pytest.approx(-6.0 * LN07 ** 2, abs=1e-9)
+    assert confirmation.at[synergy, "eps_M_confirm"] == pytest.approx(0.0, abs=1e-12)
+    assert confirmation.at[synergy, "class_confirm"] == "additive"
+    assert not confirmation["confirmed"].any() and not confirmation["same_class"].any()
+    assert st.read_manifest()["confirmation"]["confirmed"] == 0 < st.read_manifest()["confirmation"]["hits"]
+    # top_hits = 0 switches the confirmation off: no stage C, no table
+    off = make_cfg(tmp_path, "artefact-off", stages=["N"], chunk_rows=64, top_hits=0)
+    st = RunStore(run_screen(off, workers=1, backend=backend))
+    manifest = st.read_manifest()
+    assert manifest["status"] == "complete" and [s["stage"] for s in manifest["stages"]] == ["N"]
+    assert not st.has("confirmation") and "confirmation" not in manifest and not st.has_plan("C")
+    # ... and top_hits = 1 confirms the first row of each table only
+    one = make_cfg(tmp_path, "artefact-one", stages=["N"], chunk_rows=64, top_hits=1)
+    confirmation = RunStore(run_screen(one, workers=1, backend=backend)).read("confirmation")
+    assert confirmation.groupby("table").size().max() == 1 and (confirmation["rank"] == 1).all()

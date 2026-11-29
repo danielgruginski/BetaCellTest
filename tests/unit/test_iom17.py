@@ -1,8 +1,9 @@
 """Tier F (SPEC 4.2): IOM 1.7 + Chen 2008 pools - transcription, algebra, protocols, numerics, regression.
 
 Test N10 = K(ATP) open-fraction table + regression table of 4.2 + flux identity + adenine conservation.
-F01 = no activity at basal glucose. The default (fast) tests use silent glucose levels and short runs; the full
-regression table of Appendix B (bursting levels, 3-25 mM) is marked ``slow``.
+F01 = no activity at basal glucose. The default (fast) tests cover the silent rows of the regression table (3, 4.5
+and 5 mM, each with the protocol of SPEC 4.2) and short runs; the rows that burst or take long (3.5, 4, 5.5-25 mM)
+are marked ``slow``. Together they are the whole table, 3 to 25 mM.
 """
 from __future__ import annotations
 
@@ -13,12 +14,14 @@ import pickle
 import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
+from scipy.optimize import brentq
 
 from betacell.fast import iom17, protocols
 from betacell.fast.iom17 import (PARAM_NAMES, STATE_NAMES, TierFError, activity_threshold, algebraic, check_ranges,
                                  dose_response, initial_state, iom17_rhs, katp_open_fraction, nucleotides,
                                  simulate_tier_f, summarize, tier_f_constants)
 from betacell.fast.protocols import (Clamp, Protocol, Segment, constant, drug_clamp, staircase, step, with_drug)
+from betacell.fast.reduced import intracellular_glucose
 from betacell.params import param_names_in_source
 from betacell.units import MS_PER_MIN
 
@@ -45,8 +48,12 @@ SPEC_IC = dict(V=-60.0, n=0.0, c=0.1, c_er=185.0, c_md=0.1, ADP=780.0, F6P=60.0,
                NF=0.003399, NR=0.50988575)
 
 #: Regression table of SPEC 4.2 (RUN-V; published set, 80 min per level from the 3 mM state, last 30 min):
-#: G -> PF, mean c, c_er, mean c_md, ATP/ADP, <J_PDH>/(2 J_GK), ISR_F, burst period (s).
+#: G -> PF, mean c, c_er, mean c_md, ATP/ADP, <J_PDH>/(2 J_GK), ISR_F, burst period (s). None = not in the table.
+#: The 3 mM row is the stated protocol too (60 min equilibration, then 80 min at 3 mM, last 30 min; prototype
+#: tierF.py "level 3.0 80": c_md 0.2386, ATP/ADP 2.006, ISR 54.906). The flux ratio of that row is not a regression
+#: value: the sub-threshold oscillation is not stationary over the window (1.04 here, 0.99-1.07 in longer runs).
 RUNV_TABLE = {
+    3.0: (0.000, 0.058, 134, 0.239, 2.01, None, 54.9, None),
     3.5: (0.000, 0.059, 138, 0.244, 2.03, 0.98, 58.0, None),
     4.0: (0.079, 0.069, 189, 0.306, 2.00, 0.97, 68.6, None),
     4.5: (0.000, 0.059, 142, 0.249, 2.07, 1.000, 64.6, None),
@@ -76,7 +83,9 @@ ROUNDING = dict(PF=0.0005, c_mean=0.0005, c_er_mean=0.5, c_md_mean=0.0005, ATP_A
 def assert_table_row(row: dict[str, float]) -> None:
     """One summary against the regression table of SPEC 4.2 with its tolerances."""
     PF, c, c_er, c_md, ratio, flux, isr, period = RUNV_TABLE[row["G"]]
-    expected = dict(PF=PF, c_mean=c, c_er_mean=c_er, c_md_mean=c_md, ATP_ADP=ratio, flux_ratio=flux)
+    expected = dict(PF=PF, c_mean=c, c_er_mean=c_er, c_md_mean=c_md, ATP_ADP=ratio)
+    if flux is not None:
+        expected["flux_ratio"] = flux
     if period is not None:
         expected["period_s"] = period
     for key, value in expected.items():
@@ -101,7 +110,8 @@ def k11(pF):
 
 @pytest.fixture(scope="module")
 def equil(pF):
-    """60 min at 3 mM from the file's initial conditions, last 30 min recorded (the 3 mM row of the table)."""
+    """The equilibration run of SPEC 4.2: 60 min at 3 mM from the file's initial conditions, last 30 min recorded.
+    It is NOT the 3 mM row of the regression table (that is 80 more minutes at 3 mM, fixture ``silent_rows``)."""
     return simulate_tier_f(pF, constant(3.0, pF.scalar("num.tierF_equil_min")), record_from_min=30.0)
 
 
@@ -298,12 +308,15 @@ def test_transport_front_end(pF):
     k = tier_f_constants(on, G)
     hill = lambda g: g ** 1.7 / (g ** 1.7 + 8.0 ** 1.7)
     K_glut, V_glut = pF.scalar("fast.K_glut"), pF.scalar("fast.V_glut")
-    G_i = G
-    for _ in range(2):                                                       # (R1): two fixed-point passes
-        a = min(max(G / (K_glut + G) - hill(G_i) / V_glut, 0.0), 0.999)
-        G_i = K_glut * a / (1.0 - a)
-    assert k["G_i"] == pytest.approx(G_i, rel=1e-14) and 0.9 * G < k["G_i"] < G
-    assert k["J_GK"] == pytest.approx(0.0070 * hill(G_i), rel=1e-14)        # phi_G6PC2 = phi_ref, v_HK = 0
+    # (R1): the root of the transporter balance V_glut [G/(K + G) - G_i/(K + G_i)] = hill(G_i) (SPEC 8.4.1)
+    G_i = brentq(lambda g: V_glut * (G / (K_glut + G) - g / (K_glut + g)) - hill(g), 0.0, G, xtol=1e-14, rtol=1e-14)
+    assert k["G_i"] == pytest.approx(G_i, rel=1e-12) and 0.9 * G < k["G_i"] < G
+    assert k["J_GK"] == pytest.approx(0.0070 * hill(G_i), rel=1e-12)        # phi_G6PC2 = phi_ref, v_HK = 0
+    # the same balance as Tier R: both tiers see the same intracellular glucose, also for a slow transporter
+    for V in (V_glut, 5.0, 2.5):
+        row = on.replace({"fast.V_glut": V})
+        assert tier_f_constants(row, G)["G_i"] == pytest.approx(
+            float(intracellular_glucose(G, row)[0, 0]), rel=2.0 * pF.scalar("num.glut_tol"))
     # G6PC2 knockout removes the futile cycle; a low-Km hexokinase adds flux at low glucose
     ko = tier_f_constants(on.replace({"fast.phi_G6PC2": 0.0}), G)
     assert 1.12 < ko["J_GK"] / k["J_GK"] < 1.0 / (1.0 - 0.12)                 # a little less: G_i falls with flux
@@ -603,23 +616,32 @@ def test_f01_no_activity_at_basal_glucose(pF, equil):
     assert check_ranges(equil) == []
 
 
-def test_n10_regression_row_3mM(equil):
-    """Row 3 mM of the table of SPEC 4.2: sub-threshold oscillation, last 30 of 60 min from the file's start."""
-    s = summarize(equil, (30.0, 60.0))
-    assert s["PF"] == 0.0
-    assert abs(s["c_mean"] - 0.058) <= 0.003 and s["c_min"] == pytest.approx(0.055, abs=0.001)
-    assert s["c_max"] == pytest.approx(0.061, abs=0.001)
-    assert abs(s["c_er_mean"] - 134.0) <= 10.0 and s["c_md_mean"] == pytest.approx(0.240, abs=0.005)
-    assert abs(s["ATP_ADP"] - 2.01) <= 0.015
-    assert s["ISR"] == pytest.approx(50.3, rel=ISR_RTOL)
-    assert s["min_state"] > 0.0                                              # smallest state is the N4 pool, about 4e-6
-    assert s["g_KATP"] == pytest.approx(210.0, abs=15.0)                     # 0.21 nS (SPEC decision 1)
+def test_n10_regression_row_3mM_with_the_stated_protocol(equil, silent_rows):
+    """Row 3 mM of the table of SPEC 4.2 with the protocol the SPEC states for every row: equilibrate 60 min at
+    3 mM, then 80 min at the level, average the last 30 min. Sub-threshold oscillation, no activity."""
+    row = silent_rows[3.0]
+    assert_table_row(row)
+    assert row["t_to_min"] == 80.0 and row["t_from_min"] == pytest.approx(50.0, abs=0.01)
+    assert row["PF"] == 0.0 and row["n_spikes"] == 0.0 and math.isnan(row["period_s"])
+    assert row["V_min"] == pytest.approx(-65.2, abs=0.1) and row["V_max"] == pytest.approx(-61.6, abs=0.1)
+    assert row["c_min"] == pytest.approx(0.055, abs=0.001) and row["c_max"] == pytest.approx(0.061, abs=0.001)
+    assert row["ISR"] == pytest.approx(54.9, abs=0.1)                        # prototype, same protocol: 54.906
+    assert row["min_state"] > 0.0                                            # smallest state is the N4 pool, about 4e-5
+    assert row["g_KATP"] == pytest.approx(210.0, abs=15.0)                   # 0.21 nS (SPEC decision 1)
+    # not stationary: F6P still moves over the window and <J_PDH> = 2 J_GK does not close (SPEC 4.2: no entry)
+    assert abs(row["F6P_end"] - row["F6P_start"]) > 5.0 and 0.02 < abs(row["flux_ratio"] - 1.0) < 0.10
+    # the number printed before SPEC 8.4.1 (ISR 50.3) was the 30-60 min window of the equilibration run: the
+    # granule pools are still filling there (the file's initial pools are not the 3 mM steady state)
+    early = summarize(equil, (30.0, 60.0))
+    assert early["ISR"] == pytest.approx(50.3, abs=0.1) and row["ISR"] > 1.08 * early["ISR"]
+    assert abs(early["c_mean"] - row["c_mean"]) < 5e-4 and abs(early["c_er_mean"] - row["c_er_mean"]) < 1.0
 
 
 @pytest.fixture(scope="module")
 def silent_rows(pF):
-    """The steady silent levels 4.5 and 5 mM with the Appendix B protocol (one process)."""
-    return {row["G"]: row for row in dose_response(pF, [4.5, 5.0])}
+    """The silent levels 3 mM (sub-threshold oscillation), 4.5 and 5 mM (steady) with the protocol of SPEC 4.2
+    (one process)."""
+    return {row["G"]: row for row in dose_response(pF, [3.0, 4.5, 5.0])}
 
 
 def test_n10_regression_rows_and_flux_identity_at_silent_levels(silent_rows):
@@ -703,16 +725,18 @@ def test_gsis_set_lowers_basal_secretion(pF):
 # ---------------------------------------------------------------------------------------------------------------------
 @pytest.fixture(scope="module")
 def table_rows(pF):
-    levels = [g for g in sorted(RUNV_TABLE) if g not in (4.5, 5.0)]
+    levels = [g for g in sorted(RUNV_TABLE) if g not in (3.0, 4.5, 5.0)]         # those are in ``silent_rows``
     rows = dose_response(pF, levels, workers=min(4, os.cpu_count() or 1))
     return {row["G"]: row for row in rows}
 
 
 @pytest.mark.slow
 def test_n10_regression_table_3_to_25mM(table_rows, silent_rows):
-    for row in table_rows.values():
-        assert_table_row(row)
+    """Every row of the regression table of SPEC 4.2, 3 to 25 mM, each with the stated protocol."""
     rows = {**table_rows, **silent_rows}
+    assert sorted(rows) == sorted(RUNV_TABLE) and min(rows) == 3.0 and max(rows) == 25.0
+    for row in rows.values():
+        assert_table_row(row)
     G = sorted(rows)
     PF = [rows[g]["PF"] for g in G]
     # 1. slow bursts from 6 mM: period about 4 min, spikes peaking near -21 mV, Ca between 0.07 and 0.19 uM
@@ -729,8 +753,8 @@ def test_n10_regression_table_3_to_25mM(table_rows, silent_rows):
     # 4. window of activity at 4 mM (two bursts per 30 min), silence at 4.5-5.5 mM, threshold 6 mM (F02, Tier F)
     assert rows[4.0]["n_bursts"] == 2.0 and rows[5.5]["PF"] == 0.0 and rows[3.5]["PF"] == 0.0
     assert activity_threshold(G, PF) == 6.0
-    # 5. stimulated / basal secretion about 2.6 against the 3 mM row (50.3); ATP/ADP nearly flat
-    assert rows[16.7]["ISR"] / 50.3 == pytest.approx(2.6, abs=0.1)
+    # 5. stimulated / basal secretion 2.41 against the 3 mM row (54.9); ATP/ADP nearly flat
+    assert rows[16.7]["ISR"] / rows[3.0]["ISR"] == pytest.approx(2.41, abs=0.03)
     assert all(1.94 <= rows[g]["ATP_ADP"] <= 2.13 for g in G)
 
 

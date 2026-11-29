@@ -10,14 +10,17 @@ modifiers to flux, K(ATP) open fraction, active fraction, Ca, secretion and proi
 Equations are those of SPEC 4.1 after the Appendix B.1 corrections: the plateau law of (R5) is linear in the
 conductance margin with a smooth cap at 1 (``fast.D_sat``, ``fast.w_sat``), the background K conductance is
 ``fast.g_Kbg``, and ``J_th`` / ``K_TJ`` are wild-type constants taken from the :class:`~betacell.types.Reference`
-(they are NOT recomputed from a mutant's ``fast.K_GK`` / ``fast.v_GK``).
+(they are NOT recomputed from a mutant's ``fast.K_GK`` / ``fast.v_GK``). The transporter balance (R1) is solved
+to convergence (SPEC 8.4.1), not by two fixed-point passes.
 
 Units (SPEC 3.1): glucose mM; Ca uM; conductances relative to the reference maximal K(ATP) conductance; fluxes
 ``J`` as fraction of glucokinase Vmax; ``GF`` in granules/min/cell; no time (time-averaged).
 
 Shapes (SPEC 3.3): parameters ``(N, 1)``; modifiers ``(N, K)``; glucose broadcastable to ``(N, K)`` or
 ``(2, N, K)``; every output has the common broadcast shape. Everything is elementwise numpy without a Python
-branch on values, so a row never depends on the other rows of its batch.
+branch on values, with one exception: in the solve of (R1) the elements that are not converged after the common
+Newton steps are iterated further as a subset. Which elements those are is decided per element from its own
+values, so a row never depends on the other rows of its batch (bitwise, test N07).
 
 This module imports only ``params``, ``types``, ``units`` and :mod:`betacell.fast.exocytosis`; it knows nothing
 about the slow or organism layers.
@@ -39,6 +42,10 @@ __all__ = [
     "gk_flux", "intracellular_glucose", "katp_open_fraction", "threshold_open_fraction", "plateau_fraction",
     "tier_r",
 ]
+
+#: Smallest positive normal float: keeps ``0/0`` out of the Newton slope of (R1) at zero glucose (a floating-point
+#: guard, not a model constant).
+_TINY = float(np.finfo(np.float64).tiny)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -79,11 +86,33 @@ class _SharedColumns(dict):
         return first
 
 
+class _Transport(NamedTuple):
+    """Constants of the transporter balance (R1)-(R2) for a set of elements (mutually broadcastable arrays)."""
+
+    K: np.ndarray           #: fast.K_glut, mM
+    V: np.ndarray           #: fast.V_glut
+    scale: np.ndarray       #: glucokinase prefactor of (R2): v_GK (1 - phi_G6PC2)/(1 - phi_ref)
+    K_GK_n: np.ndarray      #: K_GK^n_GK
+    n_GK: np.ndarray        #: fast.n_GK
+    v_HK: np.ndarray        #: fast.v_HK
+    K_HK: np.ndarray        #: fast.K_HK, mM
+
+
+class _TransportSolver(NamedTuple):
+    """Settings of the solve of (R1) (``num.glut_*``; the same for every row)."""
+
+    newton: int             #: Newton steps taken by every element
+    newton_extra: int       #: further Newton steps of the elements that are not converged after those
+    tol: float              #: accepted relative error of G_i
+    bisect: int             #: bisection steps of the elements that Newton does not converge
+
+
 class _Static(NamedTuple):
     """Stage quantities of Tier R that depend on parameters only (not on glucose or the slow state); computed
     once per parameter set with the same expressions the stages would use."""
 
-    passes: int             #: num.glut_passes
+    transport: _Transport   #: constants of (R1)-(R2)
+    solver: _TransportSolver
     c_act: np.ndarray       #: cytosolic Ca of the active state c_a' (R6)
     H_r: np.ndarray         #: hill(c_r, K_S, 2), SERCA drive when silent (R6)
     H_act: np.ndarray       #: hill(c_a', K_S, 2), SERCA drive when active (R6)
@@ -93,13 +122,26 @@ class _Static(NamedTuple):
     kf_act: np.ndarray      #: kfus(cmd_a'), when active (R9)
 
 
+def _transport_constants(p: ParamColumns) -> _Transport:
+    n_GK = p["fast.n_GK"]
+    return _Transport(K=p["fast.K_glut"], V=p["fast.V_glut"],
+                      scale=p["fast.v_GK"] * (1.0 - p["fast.phi_G6PC2"]) / (1.0 - p["fast.phi_ref"]),
+                      K_GK_n=np.power(p["fast.K_GK"], n_GK), n_GK=n_GK, v_HK=p["fast.v_HK"], K_HK=p["fast.K_HK"])
+
+
+def _transport_solver(p: ParamColumns) -> _TransportSolver:
+    return _TransportSolver(newton=int(p.scalar("num.glut_newton")),
+                            newton_extra=int(p.scalar("num.glut_newton_extra")), tol=p.scalar("num.glut_tol"),
+                            bisect=int(p.scalar("num.glut_bisect")))
+
+
 def _static(p: _SharedColumns) -> _Static:
     c_r, g_Ca, K_S, K_p, cmd_r = p["fast.c_r"], p["fast.g_Ca"], p["fast.K_S"], p["fast.K_p"], p["fast.cmd_r"]
     c_act = c_r + (p["fast.c_a"] - c_r) * g_Ca * np.power(p["fast.g_Kv"], -p["fast.e_Kv"])
     cmd_act = cmd_r + (p["fast.cmd_a"] - cmd_r) * g_Ca
-    return _Static(passes=int(p.scalar("num.glut_passes")), c_act=c_act, H_r=hill(c_r, K_S, 2.0),
-                   H_act=hill(c_act, K_S, 2.0), cK_r=c_r / (c_r + K_p), cK_act=c_act / (c_act + K_p),
-                   kf_r=kfus(cmd_r, p), kf_act=kfus(cmd_act, p))
+    return _Static(transport=_transport_constants(p), solver=_transport_solver(p), c_act=c_act,
+                   H_r=hill(c_r, K_S, 2.0), H_act=hill(c_act, K_S, 2.0), cK_r=c_r / (c_r + K_p),
+                   cK_act=c_act / (c_act + K_p), kf_r=kfus(cmd_r, p), kf_act=kfus(cmd_act, p))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -127,6 +169,15 @@ def reference_mods(n: int, K: int = 1) -> FastMods:
 # ---------------------------------------------------------------------------------------------------------------------
 # stages R1-R5 (public so that protocols can inspect them; tier_r composes them)
 # ---------------------------------------------------------------------------------------------------------------------
+def _flux(x: np.ndarray, t: _Transport) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(R2) at intracellular glucose ``x >= 0``: ``(J, h, hk)`` with the saturations ``h`` of glucokinase and
+    ``hk`` of the low-Km hexokinase."""
+    xn = np.power(x, t.n_GK)
+    h = xn / (t.K_GK_n + xn)
+    hk = x / (t.K_HK + x)
+    return t.scale * h + t.v_HK * hk, h, hk
+
+
 def gk_flux(G_i: ArrayLike, p: ParamColumns) -> np.ndarray:
     """(R2) Glucose phosphorylation flux at intracellular glucose ``G_i`` (mM), fraction of glucokinase Vmax.
 
@@ -134,29 +185,86 @@ def gk_flux(G_i: ArrayLike, p: ParamColumns) -> np.ndarray:
     futile-cycle fraction and ``phi_ref`` its fixed wild-type normaliser, so the wild type has
     ``J = v_GK hill(G_i)``; ``v_HK`` is the disallowed low-Km hexokinase (0 in the wild type).
     """
-    G_i = np.asarray(G_i, dtype=np.float64)
-    return (p["fast.v_GK"] * (1.0 - p["fast.phi_G6PC2"]) / (1.0 - p["fast.phi_ref"])
-            * hill(G_i, p["fast.K_GK"], p["fast.n_GK"])
-            + p["fast.v_HK"] * G_i / (p["fast.K_HK"] + G_i))
+    return _flux(np.maximum(np.asarray(G_i, dtype=np.float64), 0.0), _transport_constants(p))[0]
 
 
-def intracellular_glucose(G: ArrayLike, p: ParamColumns, passes: int | None = None) -> np.ndarray:
-    """(R1) Intracellular glucose ``G_i`` (mM) from ``num.glut_passes`` fixed-point passes starting at ``G_i = G``.
+def _newton_step(a: np.ndarray, occupancy: np.ndarray, t: _Transport) -> np.ndarray:
+    """One Newton step on ``g(a) = a + J(G_i(a))/V_glut - occupancy`` (R1), kept inside ``[0, occupancy]``.
 
-    ``a = clip(G/(K_glut + G) - J(G_i)/V_glut, 0, glut_a_max)``; ``G_i = K_glut a/(1 - a)``: facilitated transport
-    in balance with phosphorylation. The passes are not iterated to convergence: for ``V_glut`` far below its
-    default (transport no longer far above phosphorylation, e.g. ``V_glut`` x0.05) two passes overestimate
-    ``G_i`` and understate the lesion; this is the specified map, kept because the regression values of the SPEC
-    were produced with it.
+    With ``G_i = K_glut a/(1 - a)`` both terms of (R2) are sigmoids of ``ln G_i`` and ``dG_i/da = G_i/(a (1 - a))``,
+    so ``dg/da = 1 + [n_GK scale h (1 - h) + v_HK hk (1 - hk)] / (V_glut a (1 - a))``.
     """
-    G = np.asarray(G, dtype=np.float64)
-    K_glut = p["fast.K_glut"]
-    occupancy = G / (K_glut + G)
-    G_i = G
-    for _ in range(int(p.scalar("num.glut_passes")) if passes is None else passes):
-        a = np.clip(occupancy - gk_flux(G_i, p) / p["fast.V_glut"], 0.0, p["num.glut_a_max"])
-        G_i = K_glut * a / (1.0 - a)
-    return G_i
+    outside = 1.0 - a
+    J, h, hk = _flux(t.K * a / outside, t)
+    inside = np.maximum(a * outside, _TINY)                 # a = 0: the slope term is 0/tiny = 0
+    slope = 1.0 + (t.n_GK * t.scale * h * (1.0 - h) + t.v_HK * hk * (1.0 - hk)) / inside / t.V
+    return np.clip(a - (a + J / t.V - occupancy) / slope, 0.0, occupancy)
+
+
+def _balance(a: np.ndarray, occupancy: np.ndarray, t: _Transport) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """``(G_i, J, g)`` at inside occupancy ``a``: ``G_i = K_glut a/(1 - a)``, ``J`` of (R2) and the residual
+    ``g = a + J/V_glut - occupancy`` of the transporter balance."""
+    G_i = t.K * a / (1.0 - a)
+    J = _flux(G_i, t)[0]
+    return G_i, J, a + J / t.V - occupancy
+
+
+def _unconverged(a: np.ndarray, g: np.ndarray, tol: float) -> np.ndarray:
+    """True where the relative error of ``G_i`` may exceed ``tol``. Because ``dg/da >= 1`` the root is within
+    ``|g|`` of ``a``, and ``d ln G_i = da/(a (1 - a))``. A non-finite residual counts as not converged."""
+    return ~(np.abs(g) <= tol * a * (1.0 - a))
+
+
+def _transport_slow(a: np.ndarray, occupancy: np.ndarray, t: _Transport, solver: _TransportSolver) -> np.ndarray:
+    """Occupancy of the elements (1-D arrays) that the first Newton steps left unconverged: further Newton steps,
+    then bisection on ``[0, occupancy]`` for those still outside the tolerance (``g`` is increasing in ``a``,
+    ``g(0) <= 0 <= g(occupancy)``). A NaN stays NaN."""
+    for _ in range(solver.newton_extra):
+        a = _newton_step(a, occupancy, t)
+    stuck = _unconverged(a, _balance(a, occupancy, t)[2], solver.tol)
+    if stuck.any():
+        occ, ts = occupancy[stuck], _Transport(*(field[stuck] for field in t))
+        lo, hi = 0.0 * occ, occ
+        for _ in range(solver.bisect):
+            mid = 0.5 * (lo + hi)
+            below = _balance(mid, occ, ts)[2] < 0.0
+            lo, hi = np.where(below, mid, lo), np.where(below, hi, mid)
+        a[stuck] = 0.5 * (lo + hi)
+    return a
+
+
+def _transport(G: np.ndarray, t: _Transport, solver: _TransportSolver) -> tuple[np.ndarray, np.ndarray]:
+    """(R1)-(R2): intracellular glucose ``G_i`` and flux ``J(G_i)`` at the root of the transporter balance.
+
+    Every element takes ``solver.newton`` Newton steps from ``a = occupancy`` (``G_i = G``). An element whose
+    residual then bounds the relative error of ``G_i`` by ``solver.tol`` is done; the others go through
+    :func:`_transport_slow`. The path of an element depends on its own values only, so a row never depends on
+    its batch (test N07).
+    """
+    G = np.maximum(G, 0.0)
+    occupancy = G / (t.K + G)
+    a = occupancy
+    for _ in range(solver.newton):
+        a = _newton_step(a, occupancy, t)
+    G_i, J, g = _balance(a, occupancy, t)
+    slow = _unconverged(a, g, solver.tol)
+    if slow.any():
+        a = np.array(np.broadcast_to(a, slow.shape))
+        a[slow] = _transport_slow(a[slow], np.broadcast_to(occupancy, slow.shape)[slow],
+                                  _Transport(*(np.broadcast_to(field, slow.shape)[slow] for field in t)), solver)
+        G_i, J, _ = _balance(a, occupancy, t)
+    return G_i, J
+
+
+def intracellular_glucose(G: ArrayLike, p: ParamColumns) -> np.ndarray:
+    """(R1) Intracellular glucose ``G_i`` (mM): facilitated transport in balance with phosphorylation.
+
+    ``G_i`` is the root in ``[0, G]`` of ``V_glut [G/(K_glut + G) - G_i/(K_glut + G_i)] = J(G_i)`` with ``J`` of
+    (R2). The root is unique (both sides are monotone in ``G_i``) and is found to a relative error of
+    ``num.glut_tol`` by Newton steps on the inside occupancy ``a = G_i/(K_glut + G_i)`` with a bisection
+    fall-back (:func:`_transport`). ``G = 0`` gives ``G_i = 0``.
+    """
+    return _transport(np.asarray(G, dtype=np.float64), _transport_constants(p), _transport_solver(p))[0]
 
 
 def katp_open_fraction(J_m: ArrayLike, p: ParamColumns) -> np.ndarray:
@@ -229,8 +337,8 @@ def tier_r(G: ArrayLike, p: ParamSet, mods: FastMods, inc: ArrayLike, ref: Refer
     p = source.memo("fast.reduced.columns", lambda: _SharedColumns(source.columns))
     static: _Static = source.memo("fast.reduced.static", lambda: _static(p))
 
-    # (R1)-(R2) transport and glucokinase flux
-    J = gk_flux(intracellular_glucose(G, p, static.passes), p)
+    # (R1)-(R2) transport in balance with glucokinase flux
+    J = _transport(G, static.transport, static.solver)[1]
 
     # (R3) metabolic signal: oxidative flux, shifted by the adaptation
     J_raw = J * m_ox

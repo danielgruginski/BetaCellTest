@@ -26,6 +26,7 @@ from .params import PROFILES
 
 __all__ = [
     "ConfigError", "RunConfig", "EnsembleConfig", "ScreenConfig", "STAGES", "KERNELS", "IMMUNE_MODES",
+    "ACCEPTANCE_LEVELS",
     "load_config", "config_from_mapping", "config_to_dict", "config_hash", "run_id", "run_dir",
 ]
 
@@ -35,6 +36,11 @@ STAGES: tuple[str, ...] = ("N", "E", "T", "B")
 KERNELS: tuple[str, ...] = ("engine", "toy")
 #: When the ``IMM`` ladder is run: "auto" = singles and genotypes with an immune-interface or apoptosis locus (7.2).
 IMMUNE_MODES: tuple[str, ...] = ("auto", "all", "none")
+#: What the acceptance scoreboard must say before a screen of the model runs (SPEC 9, 8.4.1): "pass" = every hard
+#: row judged and passing; "unverified" = explicit override that also accepts hard rows that were not judged (a hard
+#: failure still blocks); "any" = explicit override that runs whatever the scoreboard says. The override in force
+#: is written to the run manifest.
+ACCEPTANCE_LEVELS: tuple[str, ...] = ("pass", "unverified", "any")
 
 _HASH_EXCLUDED = {"run": ("out_dir",), "screen": ("workers",)}
 
@@ -92,6 +98,7 @@ class ScreenConfig:
     chunk_rows: int | None = None           #: None = ``num.chunk_rows``
     workers: int | None = None              #: None = ``os.cpu_count()`` (not hashed)
     immune: str = "auto"                    #: one of :data:`IMMUNE_MODES`
+    require_acceptance: str = "pass"        #: one of :data:`ACCEPTANCE_LEVELS` (the screen gate of SPEC 9)
     parameter_map: bool = False             #: also compute the parameter-space map (SPEC 7.4)
     map_levels: tuple[float, float] = (0.7, 1.4)    #: multipliers of each gene handle in the map
     tau: float = 0.15                       #: noise floor of ``eps_M`` (SPEC 7.6)
@@ -108,7 +115,7 @@ class ScreenConfig:
     p_fail_single_max: float = 0.1          #: table 1: every locus fails alone in fewer members than this
     p_fail_set_min: float = 0.5             #: table 1: the set fails in at least this share
     n_permutations: int = 200               #: mapping permutations for the false-discovery baseline
-    top_hits: int = 50                      #: hits per table sent to confirmation (SPEC 7.8)
+    top_hits: int = 50                      #: hits per table sent to confirmation (SPEC 7.8); 0 = no confirmation
     K_confirm: int = 7                      #: classes in the numerical confirmation of hits (SPEC 7.7, 7.8)
     confirm_dt_factor: float = 0.5          #: confirmation step = this times the run's step ("half step")
     confirm_extra_rounds: int = 2           #: additional bisection rounds in the confirmation
@@ -189,14 +196,16 @@ def _validate(cfg: ScreenConfig) -> None:
                          ("[screen] dose_response_points", cfg.dose_response_points)):
         if value is not None and value <= 0:
             raise ConfigError(f"{label} must be positive")
-    if (run.bisect_rounds is not None and run.bisect_rounds < 0) or cfg.confirm_extra_rounds < 0:
-        raise ConfigError("[run] bisect_rounds and [screen] confirm_extra_rounds must be >= 0")
+    if (run.bisect_rounds is not None and run.bisect_rounds < 0) or cfg.confirm_extra_rounds < 0 or cfg.top_hits < 0:
+        raise ConfigError("[run] bisect_rounds, [screen] confirm_extra_rounds and [screen] top_hits must be >= 0")
     if not ens.m11_wt_lo < ens.m11_wt_hi:
         raise ConfigError("[ensemble] m11_wt_lo must be below m11_wt_hi")
     if cfg.kernel not in KERNELS:
         raise ConfigError(f"[screen] kernel {cfg.kernel!r} is not one of {KERNELS}")
     if cfg.immune not in IMMUNE_MODES:
         raise ConfigError(f"[screen] immune {cfg.immune!r} is not one of {IMMUNE_MODES}")
+    if cfg.require_acceptance not in ACCEPTANCE_LEVELS:
+        raise ConfigError(f"[screen] require_acceptance {cfg.require_acceptance!r} is not one of {ACCEPTANCE_LEVELS}")
     if not cfg.stages or any(s not in STAGES for s in cfg.stages) or len(set(cfg.stages)) != len(cfg.stages):
         raise ConfigError(f"[screen] stages must be a non-empty subset of {STAGES}")
     for label, value in (("stage_e_random_frac", cfg.stage_e_random_frac),

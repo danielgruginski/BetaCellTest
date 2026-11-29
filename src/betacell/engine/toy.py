@@ -27,7 +27,7 @@ from ..params import ParamSet
 from ..types import EvalResult, Margin
 
 __all__ = ["ToyModel", "ToyEvaluator", "toy_evaluate", "toy_log_mult", "TOY_M0", "TOY_M0_IMM", "TOY_BRACKET",
-           "TOY_BRACKET_IMM", "TOY_STD_LEVEL", "PLANTED_PAIRS"]
+           "TOY_BRACKET_IMM", "TOY_STD_LEVEL", "TOY_F_WT", "PLANTED_PAIRS"]
 
 TOY_M0: float = 2.23                                #: wild-type M7 = M11 (the K = 1 value of SPEC 5.3)
 TOY_M0_IMM: float = -4.5                            #: wild-type M_imm (first failing level 2^-4)
@@ -35,7 +35,8 @@ TOY_BRACKET: tuple[float, float] = (-1.0, 4.5)      #: search bracket of M7, M11
 TOY_BRACKET_IMM: tuple[float, float] = (-6.0, 0.0)  #: search bracket of M_imm (log2 E)
 TOY_STD_LEVEL: float = 1.0                          #: scenario STD = ladder level log2 S = 1
 TOY_HORIZON_Y: float = 40.0
-TOY_LNF_FLOOR: float = float(np.log(1.0e-3))
+TOY_LNF_FLOOR: float = float(np.log(1.0e-9))       #: floor of the toy ln(F/F_wt): F at the extinction threshold
+TOY_F_WT: float = 1.31                              #: wild-type functional mass at ``STD`` (SPEC B.4: 1.31 at S = 2)
 _DECOY_PREFIX = "num.decoy_"
 _PAIR_DENSITY = 0.10        # share of name pairs with a hash-planted interaction
 _TRIPLE_DENSITY = 0.02      # share of name triples with a hash-planted third-order term
@@ -244,7 +245,7 @@ def toy_evaluate(log_mult: np.ndarray, names: Sequence[str], *, model: ToyModel 
                      np.where(fail11, "secretory_failure",
                               np.where(raw["M11"] < model.M0 - 0.25, "reduced_margin", "normal")))
     std: dict[str, np.ndarray] = {
-        "t_dx7": t_dx7, "t_dx11": t_dx11, "lnF": lnF,
+        "t_dx7": t_dx7, "t_dx11": t_dx11, "lnF": lnF, "F_end": TOY_F_WT * np.exp(lnF),
         "L_death_30": 0.3 * loss, "L_death_45": 0.6 * loss, "L_death_60": loss,
         "L_dediff_30": 0.15 * loss, "L_dediff_45": 0.3 * loss, "L_dediff_60": 0.5 * loss,
         "L_func_30": 0.075 * loss, "L_func_45": 0.15 * loss, "L_func_60": 0.25 * loss,
@@ -285,8 +286,11 @@ class ToyEvaluator:
 
     Drop-in for a closure over ``engine.evaluate.evaluate`` in the screen runner. ``names`` restricts the handles
     that have an effect (default: all gene handles of the row's registry); ``model`` overrides the planted model.
-    Picklable.
+    Picklable. ``is_toy`` tells the screen runner that no model is behind the results: the acceptance gate of
+    SPEC 9 does not apply to a toy run (and is recorded as not applied).
     """
+
+    is_toy = True
 
     def __init__(self, names: Sequence[str] | None = None, model: ToyModel | None = None) -> None:
         if model is not None and names is not None and tuple(names) != model.names:

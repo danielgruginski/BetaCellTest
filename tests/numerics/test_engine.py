@@ -12,6 +12,8 @@ bisection, the explicit 0.5-day reference run or a batch of 2000 evaluations is 
 """
 from __future__ import annotations
 
+import dataclasses
+import math
 from types import SimpleNamespace
 
 import numpy as np
@@ -29,7 +31,7 @@ from betacell.genes.compose import compose
 from betacell.genes.genotype import parse_genotype
 from betacell.organism.environment import drug_event, env_at, load_scenario
 from betacell.params import ParamSet
-from betacell.screen.runner import CatalogBackend, run_screen
+from betacell.screen.runner import CatalogBackend, ScreenError, run_screen
 from betacell.screen.store import RunStore
 from betacell.types import (EVAL_FLAG_KEYS, EVAL_STD_KEYS, OUTCOME_CLASSES, Event, EvalResult, SlowState)
 
@@ -44,6 +46,8 @@ PAIR = "KCNJ11:KCNJ11_gof_mild/+ | NFE2L2:NFE2L2_red/+"
 INS_MIS = "INS:INS_misfold/+"
 INS_MIS_CHOP = "INS:INS_misfold/+ | DDIT3:DDIT3_null/DDIT3_null"
 PERK_HOM = "EIF2AK3:EIF2AK3_lof/EIF2AK3_lof"
+GLUT_HET = "SLC2A2:SLC2A2_lof/+"                 # fast.V_glut x0.5
+GLUT_HOM = "SLC2A2:SLC2A2_lof/SLC2A2_lof"        # fast.V_glut x0.05: transport no longer far above phosphorylation
 WFS1_HOM = "WFS1:WFS1_lof/WFS1_lof"
 ZNT8_HET = "SLC30A8:SLC30A8_lof/+"
 SU = "+SU"                                      # suffix: sulfonylurea clamp (drug table) on top of the genotype
@@ -112,6 +116,10 @@ def panel_k1(human):
     rows += [("GCK@STD", GCK_HET, 2.0)]
     rows += bracket("znt8_M11", ZNT8_HET, 2.359) + bracket("mild_M11", KATP_MILD, 1.953)
     rows += bracket("nrf2_M11", NRF2_RED, 1.984) + bracket("pair_M11", PAIR, 1.016)
+    # the transport lesion (SPEC 8.4.1 item 5): S = 1, the lowest ladder level, STD, and the margin brackets
+    rows += [(GLUT_HET, GLUT_HET, 1.0), (GLUT_HOM, GLUT_HOM, 1.0), ("glut_hom@0.5", GLUT_HOM, 0.5),
+             ("glut_hom@STD", GLUT_HOM, 2.0)]
+    rows += bracket("glut_het_M11", GLUT_HET, 2.297) + bracket("glut_hom_M11", GLUT_HOM, 3.484)
     return run_panel(human, 1, rows)
 
 
@@ -399,6 +407,34 @@ def test_margin_brackets_of_the_panel(label, panel_k1):
     NFE2L2 reduced 1.98 and their pair 1.02 (additive expectation 1.70: the synergy example of B.5)."""
     assert np.isnan(events(panel_k1, f"{label}-")[1])
     assert not np.isnan(events(panel_k1, f"{label}+")[1])
+
+
+def test_transport_lesion_with_the_converged_r1(panel_k1):
+    """SLC2A2 loss of function after SPEC 8.4.1 item 5 ((R1) solved to convergence). Expected values: the
+    validation prototype with its two passes replaced by a bisection on the transporter balance. The carrier
+    (``V_glut`` x0.5) is unchanged by the fix (5.116 -> 5.117 mM); the homozygote (x0.05) was understated by the
+    two passes (6.44 mM, M7 1.58, M11 2.86) and is a regulated set-point lesion: above 7 mM from t = 0 at every
+    ladder level (M7 censored low), no cell loss, M11 3.48 above the wild type."""
+    P = panel_k1
+    assert at(P, GLUT_HET, "G_fast", 1.0) == pytest.approx(5.117, abs=0.002)
+    assert at(P, GLUT_HET, "I_fast", 1.0) == pytest.approx(6.61, rel=0.01)
+    assert at(P, GLUT_HET, "B", 40.0) == pytest.approx(1.00, abs=0.02) and np.isnan(events(P, GLUT_HET)).all()
+    assert at(P, GLUT_HOM, "G_fast", 1.0) == pytest.approx(7.668, rel=0.002)        # two passes: 6.442
+    assert at(P, GLUT_HOM, "G_fast", 40.0) == pytest.approx(7.666, rel=0.002)       # stable, not progressive
+    assert at(P, GLUT_HOM, "I_fast", 1.0) == pytest.approx(4.01, rel=0.01)          # two passes: 5.00
+    assert at(P, GLUT_HOM, "B", 40.0) == pytest.approx(1.00, abs=0.02) and at(P, GLUT_HOM, "Id", 40.0) > 0.99
+    assert at(P, GLUT_HOM, "C", 40.0) == pytest.approx(1.13, abs=0.02)
+    # dx7 from t = 0 at S = 1, at STD and at the lowest ladder level (2^-1): M7 is censored at the lower bracket
+    for label in (GLUT_HOM, "glut_hom@0.5", "glut_hom@STD"):
+        t_dx7, t_dx11 = events(P, label)
+        assert t_dx7 == 0.0 and np.isnan(t_dx11), label
+    assert at(P, "glut_hom@0.5", "G_fast", 40.0) == pytest.approx(7.29, rel=0.01)
+    assert at(P, "glut_hom@STD", "G_fast", 40.0) == pytest.approx(8.00, rel=0.01)   # two passes: 6.68, no event
+    assert at(P, "glut_hom@STD", "B", 40.0) == pytest.approx(1.025, abs=0.02)       # the wild type expands to 1.31
+    # M11 within 0.05: carrier 2.30 (unchanged), homozygote 3.48 (two passes: 2.86); the slow panel has M7 too
+    assert np.isnan(events(P, "glut_het_M11-")[1]) and not np.isnan(events(P, "glut_het_M11+")[1])
+    assert np.isnan(events(P, "glut_hom_M11-")[1]) and not np.isnan(events(P, "glut_hom_M11+")[1])
+    assert events(P, "glut_hom_M11+")[1] == pytest.approx(9.9, abs=0.15)             # prototype: 9.90 y
 
 
 def test_n06_solver_fallbacks_are_rare_on_the_panel(panel_k1, panel_k3):
@@ -831,6 +867,10 @@ def test_evaluate_contract(human):
     assert 0.0 <= res.std["L_dediff_60"][0] < 1e-4
     assert res.std["class"][0] == "normal" and np.isnan(res.std["t_dx7"][0])
     assert res.std["G_fast_1y"][0] == pytest.approx(5.023, rel=0.01)       # STD at 1 y: S = 2^0.1
+    # F_end is the functional mass itself (SPEC 7.6 floors it for eps_F); lnF is its log ratio to the wild type
+    F = res.std["F_end"]
+    assert F[0] == pytest.approx(1.0, abs=0.03) and np.all(F >= 0.0) and F[1] < 0.5 * F[0]     # 2 y at STD
+    np.testing.assert_allclose(res.std["lnF"], np.log(np.maximum(F, 1e-9) / F[0]), rtol=0, atol=1e-12)
     # INS misfolding: dx7 0.30 y and dx11 0.47 y at STD (Appendix B.4), death-dominated
     assert res.std["t_dx7"][1] == pytest.approx(0.30, abs=0.1) and res.std["t_dx11"][1] == pytest.approx(0.47, abs=0.1)
     assert res.std["class"][1] == "cell_loss" and res.std["L_death_60"][1] > 0.9 and res.std["lnF"][1] < -3.0
@@ -883,7 +923,17 @@ def test_screen_runner_with_the_real_engine_and_catalog(tmp_path):
                 "out_dir": str(tmp_path)},
         "screen": {"kernel": "engine", "panel": "core", "loci": ["INS_null", "EIF2AK3_lof", "KCNJ11_gof_mild"],
                    "stages": ["N"], "parameter_map": False, "workers": 1}})
+    # the acceptance gate (SPEC 9): no protocol has judged the hard rows yet, so the real engine is refused ...
+    with pytest.raises(ScreenError, match="UNVERIFIED"):
+        run_screen(cfg, resume=False, workers=1)
+    # ... unless the override is given explicitly; the manifest records it
+    cfg = dataclasses.replace(cfg, require_acceptance="unverified")
     store = RunStore(run_screen(cfg, resume=False, workers=1))
+    acceptance = store.read_manifest()["acceptance"]
+    assert acceptance["applied"] and acceptance["gate"] == "unverified" and acceptance["override"] is True
+    genotypes = store.read("genotypes").set_index("genotype_id")
+    assert genotypes.at["EIF2AK3:EIF2AK3_lof/+", "labels"] == "quarantined,calibrated_severity"      # SPEC 9.6
+    assert genotypes.at["INS:INS_null/+", "labels"] == ""
     evals = store.read("evals").set_index("genotype_id")
     assert len(evals) == 1 + 13 + 13 * 12 // 2
     assert evals.loc["WT", "class"] == "normal" and evals.loc["WT", "M11"] == 4.5 and evals.loc["WT", "c11"] == 1
@@ -922,13 +972,17 @@ def test_catalog_backend_serves_environment_pseudo_loci(human):
 # slow: full evaluations, the explicit reference run, the batch of 2000
 # ---------------------------------------------------------------------------------------------------------------------
 PANEL = ["wt", GCK_HET, KATP_STRONG, KATP_MILD, NRF2_RED, PAIR, INS_MIS, INS_MIS_CHOP, PERK_HOM, WFS1_HOM, ZNT8_HET,
-         "BCL2L11:BCL2L11_null/BCL2L11_null", "TXNIP:TXNIP_null/TXNIP_null", "GCK:GCK_gof/+", "HNF1A:HNF1A_lof/+"]
-# Appendix B.4: (M7, M11) for K = 1 and K = 3; -1.00 = censored at the lower bracket
+         "BCL2L11:BCL2L11_null/BCL2L11_null", "TXNIP:TXNIP_null/TXNIP_null", "GCK:GCK_gof/+", "HNF1A:HNF1A_lof/+",
+         GLUT_HET, GLUT_HOM]
+# Appendix B.4: (M7, M11) for K = 1 and K = 3; -1.00 = censored at the lower bracket. The two SLC2A2 rows are those
+# of SPEC 8.4.1 item 5 (validation prototype with the converged (R1)).
 PANEL_MARGINS = {
     1: [(2.23, 2.23), (0.70, 3.30), (-1.0, -1.0), (1.77, 1.95), (None, 1.98), (None, 1.02), (-1.0, -1.0),
-        (-1.0, -1.0), (-1.0, -1.0), (-1.0, -1.0), (2.36, 2.36), (2.30, 3.11), (2.45, 3.17), (1.52, 1.52), (1.55, 2.02)],
+        (-1.0, -1.0), (-1.0, -1.0), (-1.0, -1.0), (2.36, 2.36), (2.30, 3.11), (2.45, 3.17), (1.52, 1.52), (1.55, 2.02),
+        (2.27, 2.30), (-1.0, 3.48)],
     3: [(2.17, 2.17), (0.70, 3.23), (-1.0, -1.0), (1.73, 1.89), (None, None), (None, None), (-1.0, -1.0),
-        (-1.0, -1.0), (-1.0, -1.0), (-0.98, -0.98), (2.30, 2.30), (2.30, 3.08), (2.45, 3.14), (1.45, 1.45), (1.55, 1.98)],
+        (-1.0, -1.0), (-1.0, -1.0), (-0.98, -0.98), (2.30, 2.30), (2.30, 3.08), (2.45, 3.14), (1.45, 1.45), (1.55, 1.98),
+        (2.23, 2.23), (-1.0, 3.48)],
 }
 
 
@@ -946,6 +1000,13 @@ def test_evaluate_reproduces_the_appendix_b_panel(K, human):
             assert res.margin.M11[i] == pytest.approx(M11, abs=0.05), (PANEL[i], "M11")
     assert not res.margin.nonmonotone.any() and not res.flags["invalid"].any()
     np.testing.assert_array_equal(res.margin.c11[[row[g] for g in (KATP_STRONG, INS_MIS, INS_MIS_CHOP, PERK_HOM)]], -1)
+    # SLC2A2_lof hom with the converged (R1): M7 censored low (dx7 from t = 0 at every level), M11 exact
+    assert res.margin.c7[row[GLUT_HOM]] == -1 and res.margin.c11[row[GLUT_HOM]] == 0
+    assert res.std["t_dx7"][row[GLUT_HOM]] == 0.0 and np.isnan(res.std["t_dx11"][row[GLUT_HOM]])
+    assert res.std["G_fast_end"][row[GLUT_HOM]] == pytest.approx(8.00, rel=0.01)
+    assert res.std["F_end"][row[GLUT_HOM]] == pytest.approx(1.025, abs=0.02)        # no cell loss, no expansion
+    assert res.std["D_cum"][row[GLUT_HOM]] < res.std["D_cum"][0]                    # fewer deaths than the wild type
+    assert res.std["class"][row[GLUT_HET]] == "normal"
     # SLC30A8 loss of function het: M11 +0.13 against the wild type (G17)
     assert res.margin.M11[row[ZNT8_HET]] - res.margin.M11[0] == pytest.approx(0.13, abs=0.05)
     # the synergy example: eps_M = M_ab - M_a - M_b + M_wt
@@ -964,6 +1025,10 @@ def test_evaluate_reproduces_the_appendix_b_panel(K, human):
     if K == 1:
         assert std["G_fast_end"][0] == pytest.approx(5.17, rel=0.01)
         assert std["G_fast_end"][row[GCK_HET]] == pytest.approx(7.08, rel=0.01)
+        # functional mass at the STD horizon (B.4 "at S = 2": cell number 1.31 / 1.08 / 0.00 with Id 1.00 / 1.00)
+        assert std["F_end"][0] == pytest.approx(1.31, abs=0.02) and std["F_end"][row[GCK_HET]] == pytest.approx(1.08, abs=0.02)
+        assert std["F_end"][row[INS_MIS]] < 1e-3                             # extinct: eps_F floors it at 1e-3
+        assert std["lnF"][row[GCK_HET]] == pytest.approx(math.log(1.08 / 1.31), abs=0.03)
         assert std["t_dx7"][row[GCK_HET]] == pytest.approx(7.07, abs=0.1) and np.isnan(std["t_dx11"][row[GCK_HET]])
         assert std["t_dx11"][row[KATP_STRONG]] == pytest.approx(1.60, abs=0.1)
         assert (std["t_dx7"][row[INS_MIS]], std["t_dx11"][row[INS_MIS]]) == pytest.approx((0.30, 0.47), abs=0.1)
@@ -1035,3 +1100,60 @@ def test_hazard_clamp_names_the_mechanism_of_the_synergy_pair(human):
     clamped = simulate(p, env, ref=human.ref[1], record=("G_fast", "B"), clamps=("hazard",))
     assert free.t_dx7[0] == pytest.approx(21.1, abs=0.15) and free.records["B"][-1, 0] == pytest.approx(0.39, abs=0.03)
     assert np.isnan(clamped.t_dx7[0]) and clamped.records["G_fast"][-1, 0] == pytest.approx(6.5, abs=0.15)
+
+
+@pytest.mark.slow
+def test_n03_event_times_of_failing_genotypes_against_the_explicit_half_day_run(human):
+    """SPEC 4.7 (table added by 8.4.1): the N03 limits (0.06 / 0.10 y) hold for the wild type on the demand
+    ladder; genotypes that fail at ``REF`` are within 0.15 y of the fully explicit 0.5-day run at 5-day steps and
+    within 0.08 y at the 2.5-day steps of the confirmation of hits (largest measured over K = 1, 3, 7: 0.140 y and
+    0.071 y; this test runs K = 1). Measured (K = 1), t_dx7 / t_dx11: WFS1_lof hom
+    -0.130 / -0.112 and -0.041 / -0.037; EIF2AK3_lof hom +0.122 / +0.137 and +0.060 / +0.062; INS_misfold het
+    +0.100 / +0.095 and +0.059 / +0.047."""
+    p = genotype_rows(human, [WFS1_HOM, PERK_HOM, INS_MIS])
+    env = load_scenario("REF", "human", 3, registry=human.reg)
+    ref = human.ref[1].tile(3)
+    explicit = p.replace({"num.implicit_gamma": 0.0, "num.implicit_store": 0.0})
+    truth = simulate(explicit, env, ref=ref, years=16.0, dt=0.5)
+    assert truth.t_dx7 == pytest.approx([14.58, 2.51, 0.215], abs=0.01)
+    assert truth.t_dx11 == pytest.approx([14.93, 6.86, 0.385], abs=0.01)
+    screen = simulate(p, env, ref=ref, years=16.0, dt=5.0)
+    confirm = simulate(p, env, ref=ref, years=16.0, dt=2.5)
+    for event, d5, d25 in (("t_dx7", (-0.130, 0.122, 0.100), (-0.041, 0.060, 0.059)),
+                           ("t_dx11", (-0.112, 0.137, 0.095), (-0.037, 0.062, 0.047))):
+        err5 = getattr(screen, event) - getattr(truth, event)
+        err25 = getattr(confirm, event) - getattr(truth, event)
+        assert err5 == pytest.approx(d5, abs=0.01), event
+        assert err25 == pytest.approx(d25, abs=0.01), event
+        assert np.abs(err5).max() < 0.15 and np.abs(err25).max() < 0.08                    # the stated accuracy
+        assert np.all(np.abs(err25) < np.abs(err5))                                       # half step: closer
+    # ... and that is outside the wild-type limits of N03 at 5-day steps (0.06 y for t_dx7, 0.10 y for t_dx11)
+    assert np.abs(screen.t_dx7 - truth.t_dx7).min() > 0.06
+    assert np.abs(screen.t_dx11 - truth.t_dx11)[:2].min() > 0.10
+
+
+@pytest.mark.slow
+def test_a_reported_hit_is_confirmed_at_half_step_and_seven_classes(human, tmp_path):
+    """SPEC 7.8 with the real engine on the first pair of Appendix B.5 (KCNJ11_gof_mild x NFE2L2_red): the screen
+    (K = 1, 5-day steps) finds M11 1.02, eps_M -0.69, dx7 at STD at 21.1 y; the confirmation stage re-evaluates
+    the pair and its subsets at 2.5-day steps with K = 7 and 6 bisection rounds (B.5: half step -0.69, K = 7
+    -0.66, dx7 at 13.8 y with K = 3)."""
+    cfg = config_from_mapping({
+        "run": {"name": "confirm", "profile": "human", "seed": 1, "calibrated": False, "out_dir": str(tmp_path)},
+        "screen": {"kernel": "engine", "panel": "core", "loci": ["KCNJ11_gof_mild", "NFE2L2_red"], "stages": ["N"],
+                   "workers": 1, "require_acceptance": "unverified"}})
+    backend = CatalogBackend(human.cat, "core", None, controls=False)
+    store = RunStore(run_screen(cfg, resume=False, workers=1, backend=backend))
+    (hit,) = store.read("confirmation").to_dict("records")
+    assert hit["table"] == "synergy" and hit["set_id"] == PAIR and hit["phenotype"] == "M11"
+    assert (hit["dt"], hit["K"], hit["dt_confirm"], hit["K_confirm"], hit["rounds_confirm"]) == (5.0, 1, 2.5, 7, 6)
+    assert hit["M_set"] == pytest.approx(1.02, abs=0.05) and hit["eps_M"] == pytest.approx(-0.69, abs=0.05)
+    assert hit["t_dx7"] == pytest.approx(21.1, abs=0.1) and math.isnan(hit["t_dx11"])
+    assert hit["eps_M_confirm"] == pytest.approx(-0.66, abs=0.05)
+    assert hit["class"] == hit["class_confirm"] == "synergistic" and hit["confirmed"] and hit["same_class"]
+    assert hit["t_dx7_confirm"] == pytest.approx(13.8, abs=0.3)          # K = 7 is within 0.04 of K = 3 on margins
+    assert hit["t_dx7_confirm"] < hit["t_dx7"] - 5.0                     # the event time moves by years with K (4.8)
+    plan = store.read_plan("C")
+    assert set(plan["genotype_id"]) == {"WT", KATP_MILD, NRF2_RED, PAIR} and (plan["dt"] == 2.5).all()
+    manifest = store.read_manifest()
+    assert manifest["confirmation"]["hits"] == manifest["confirmation"]["confirmed"] == 1
